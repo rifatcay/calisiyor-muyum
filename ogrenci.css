@@ -17,3 +17,15 @@ body.ogr #main { max-width: 1100px; margin: 0 auto; padding: 14px 14px 80px; }
 .ogr .tk-top { grid-template-columns: 1fr; }
 .omenu { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 860px) { body.ogr #main { padding: 10px 8px 80px; } }
+
+/* öğretmenden mesajlar */
+.msgs{border:2px solid #8b5cf6;background:linear-gradient(135deg,#f5f3ff,#fdf4ff)}
+.msgs .msg{padding:10px 2px;border-bottom:1px dashed #ddd6fe}
+.msgs .msg:last-of-type{border-bottom:0}
+.msgs .mh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.msgs .mh small{margin-left:auto;color:#6b7280}
+.msgs .mh .chip{background:#8b5cf6;color:#fff;font-size:11px;padding:1px 8px;border-radius:999px}
+.msgs .mt{white-space:pre-wrap;margin-top:6px;font-size:15px;line-height:1.45}
+.msgs .msg:not(.yeni) .mt{color:#4b5563}
+.msgs details{margin-top:8px}
+.msgs summary{cursor:pointer;color:#6b21a8;font-weight:600;font-size:14px}

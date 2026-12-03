@@ -33,6 +33,19 @@ function render() {
   $('#main').innerHTML = PAGES.takip(); if (PAGES.takip.after) PAGES.takip.after();
 }
 function go() { render(); window.scrollTo(0, 0); }
+/* öğretmenden gelen mesajlar (en yeni üstte) */
+function ogrMsgs() {
+  const m = Object.entries((Ogr.info || {}).m || {}).filter(([, x]) => x && x.t).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (!m.length) return '';
+  let seen = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; } catch (e) { }
+  const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const card = x => `<div class="msg${(x.at || 0) > seen ? ' yeni' : ''}"><div class="mh"><b>✉ ${esc(x.k || 'Öğretmenin')}</b>${(x.at || 0) > seen ? '<span class="chip">YENİ</span>' : ''}<small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div></div>`;
+  const yeni = m.filter(x => (x.at || 0) > seen);
+  return `<div class="card msgs">${(yeni.length ? yeni : m.slice(0, 1)).map(card).join('')}
+    ${yeni.length ? `<button class="btn sm" data-act="msgSeen">Okudum ✓</button>` : ''}
+    ${m.length > (yeni.length || 1) ? `<details><summary>Önceki mesajlar (${m.length - (yeni.length || 1)})</summary>${m.slice(yeni.length || 1).map(card).join('')}</details>` : ''}</div>`;
+}
+ACT.msgSeen = () => { try { localStorage.setItem('rct_msg_seen_' + Ogr.no, String(now())); } catch (e) { } render(); };
 function softRender() { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && $('#main').contains(a)) return; if (!$('#modal').hidden) return; render(); }
 
 var Ogr; Ogr = {
@@ -256,8 +269,15 @@ var Ogr; Ogr = {
     if (loc && JSON.stringify(loc.ogr || {}) === JSON.stringify(p)) return false;
     db.weeks[id] = Object.assign({}, loc || { id, sid: 'me', wk, goals: [{}, {}, {}], plan: {}, soru: {}, hd: {}, den: [], eks: [], oz: {}, odak: [] }, { ogr: p }); return true;
   },
+  /* öğretmenin mesajları (i/{no}/m) değişince bilgiyi yeniden al */
+  async refreshInfo() { const i = await this.req('i/' + this.no).catch(() => null); if (i && JSON.stringify(i) !== JSON.stringify(this.info)) { this.info = i; this.setMe(); this.cache(); softRender(); } },
   listen() {
     this.es.forEach(e => { try { e.close(); } catch (x) { } }); this.es = [];
+    try {
+      const ei = new EventSource(this.db('i/' + this.no) + '?auth=' + encodeURIComponent(this.token)); this.es.push(ei);
+      let first = true; const h = () => { if (first) { first = false; } this.refreshInfo(); };
+      ei.addEventListener('put', h); ei.addEventListener('patch', h);
+    } catch (e) { }
     ['t', 'o'].forEach(k => {
       const es = new EventSource(this.db(k + '/' + this.no) + '?auth=' + encodeURIComponent(this.token)); this.es.push(es);
       const handle = ev => {
