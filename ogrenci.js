@@ -64,6 +64,18 @@ function ogrMsgAlert() {
     <div class="actions"><button class="btn ghost" data-act="close">Sonra</button><button class="btn grad" data-act="msgSeen">Okudum ✓</button></div>`);
   render();
 }
+/* Eski Çalışıyorum uygulaması (1.0, bildirim yok) → günde bir kez güncelleme önerisi; öğrenci tek dokunuşla indirip kurar.
+   (Eski kabuk .apk bağlantısını tarayıcıda açar, indirilen dosya eskisinin üstüne kurulur, giriş ve bilgiler kalır.) */
+function ogrUpdateAsk() {
+  if (!window.RCApp || RCApp.setCred || !Ogr.no) return;
+  let last = 0; try { last = +localStorage.getItem('rct_upd_ask') || 0; } catch (e) { }
+  if (now() - last < 20 * 3600 * 1000 || !$('#modal').hidden) return;
+  try { localStorage.setItem('rct_upd_ask', String(now())); } catch (e) { }
+  openModal(`<h2>🔔 Çalışıyorum'u güncelle</h2>
+    <p>Yeni sürümde öğretmeninin mesajları, uygulama kapalıyken de telefonuna <b>bildirim</b> olarak gelir.</p>
+    <p class="muted" style="font-size:14px">“Güncelle”ye dokun → inen dosyayı aç → <b>Güncelle / Yükle</b>. Girişin ve bilgilerin silinmez.</p>
+    <div class="actions"><button class="btn ghost" data-act="close">Sonra</button><a class="btn grad" href="https://rifatcay.github.io/calisiyor-muyum/indir/calisiyorum.apk" style="text-decoration:none">⇩ Güncelle</a></div>`);
+}
 /* telefondaki uygulamaya (Çalışıyorum APK 1.1+) arka plan bildirimi için giriş bilgisini ver */
 function ogrNative() {
   if (!window.RCApp || !RCApp.setCred || !Ogr.no || !Ogr.sess || !Ogr.sess.rt) return;
@@ -257,7 +269,7 @@ var Ogr; Ogr = {
     this.no = this.sess.no; ui.tk.sid = 'me'; ui.tk.cid = 'c'; if (!ui.tk.wk) ui.tk.wk = tkMonday(new Date());
     try { const c = JSON.parse(localStorage.getItem(this.cacheKey()) || 'null'); if (c) { db.weeks = c.weeks || {}; this.info = c.info; this.known = c.known || {}; } } catch (e) { }
     this.setMe(); $('#oMenu').hidden = false; render();
-    try { await this.auth(); await this.pull(); this.listen(); ogrNative(); ogrMsgAlert(); }
+    try { await this.auth(); await this.pull(); this.listen(); ogrNative(); ogrMsgAlert(); ogrUpdateAsk(); }
     catch (e) {
       if (/INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED/.test(e.message)) { this.logout('Oturumun sona erdi; yeniden giriş yap.'); return; }
       this.setSync('çevrimdışı'); setTimeout(() => this.no && this.start(), 20000);
