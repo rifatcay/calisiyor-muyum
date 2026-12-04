@@ -45,7 +45,31 @@ function ogrMsgs() {
     ${yeni.length ? `<button class="btn sm" data-act="msgSeen">Okudum ✓</button>` : ''}
     ${m.length > (yeni.length || 1) ? `<details><summary>Önceki mesajlar (${m.length - (yeni.length || 1)})</summary>${m.slice(yeni.length || 1).map(card).join('')}</details>` : ''}</div>`;
 }
-ACT.msgSeen = () => { try { localStorage.setItem('rct_msg_seen_' + Ogr.no, String(now())); } catch (e) { } render(); };
+ACT.close = closeModal;
+ACT.msgSeen = () => { const t = now(); try { localStorage.setItem('rct_msg_seen_' + Ogr.no, String(t)); localStorage.setItem('rct_msg_alert_' + Ogr.no, String(t)); } catch (e) { } if (window.RCApp && RCApp.seen) try { RCApp.seen(String(t)); } catch (e) { } closeModal(); render(); };
+/* Yeni mesaj gelince ekranda uyarı (uygulama açıkken). Uygulama kapalıyken bildirimi telefondaki Çalışıyorum uygulaması gösterir (RCApp). */
+function ogrMsgAlert() {
+  if (!Ogr.no) return;
+  const m = Object.values((Ogr.info || {}).m || {}).filter(x => x && x.t);
+  let seen = 0, alerted = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; alerted = +localStorage.getItem('rct_msg_alert_' + Ogr.no) || 0; } catch (e) { }
+  const yeni = m.filter(x => (x.at || 0) > Math.max(seen, alerted)).sort((a, b) => (a.at || 0) - (b.at || 0));
+  if (!yeni.length) return;
+  const son = Math.max(...yeni.map(x => x.at || 0));
+  try { localStorage.setItem('rct_msg_alert_' + Ogr.no, String(son)); } catch (e) { }
+  if (window.RCApp && RCApp.seen) try { RCApp.seen(String(son)); } catch (e) { } // ekranda gördü: telefon ayrıca bildirim göstermesin
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { }
+  if (!$('#modal').hidden) { toast('✉ Öğretmeninden yeni mesaj var'); render(); return; }
+  const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  openModal(`<h2>✉ ${yeni.length > 1 ? yeni.length + ' yeni mesaj' : 'Yeni mesaj'}</h2>${yeni.map(x => `<div class="card msgs" style="margin:0 0 10px"><div class="msg yeni"><div class="mh"><b>${esc(x.k || 'Öğretmenin')}</b><small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div></div></div>`).join('')}
+    <div class="actions"><button class="btn ghost" data-act="close">Sonra</button><button class="btn grad" data-act="msgSeen">Okudum ✓</button></div>`);
+  render();
+}
+/* telefondaki uygulamaya (Çalışıyorum APK 1.1+) arka plan bildirimi için giriş bilgisini ver */
+function ogrNative() {
+  if (!window.RCApp || !RCApp.setCred || !Ogr.no || !Ogr.sess || !Ogr.sess.rt) return;
+  let seen = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; } catch (e) { }
+  try { RCApp.setCred(JSON.stringify({ k: Ogr.cfg.k, d: Ogr.cfg.d, b: Ogr.cfg.b === 'rt' ? 'rt' : 'rd', no: Ogr.no, rt: Ogr.sess.rt, seen, tok: Ogr.TOKEN })); } catch (e) { }
+}
 function softRender() { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && $('#main').contains(a)) return; if (!$('#modal').hidden) return; render(); }
 
 var Ogr; Ogr = {
@@ -163,7 +187,7 @@ var Ogr; Ogr = {
     const j = await this.post(this.TOKEN + '?key=' + encodeURIComponent(this.cfg.k), 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(this.sess.rt), true);
     this.setTok(j); this.sess.rt = j.refresh_token || this.sess.rt; this.saveSess(); return this.token;
   },
-  saveSess() { if (this.sess) localStorage.setItem('rct_sess', JSON.stringify(this.sess)); else localStorage.removeItem('rct_sess'); },
+  saveSess() { if (this.sess) localStorage.setItem('rct_sess', JSON.stringify(this.sess)); else localStorage.removeItem('rct_sess'); if (this.sess && this.sess.rt && this.no) ogrNative(); },
   async req(p, method, body) {
     const t = await this.auth();
     let r; try { r = await fetchTO(this.db(p) + '?auth=' + encodeURIComponent(t), method ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}, 20000); }
@@ -233,7 +257,7 @@ var Ogr; Ogr = {
     this.no = this.sess.no; ui.tk.sid = 'me'; ui.tk.cid = 'c'; if (!ui.tk.wk) ui.tk.wk = tkMonday(new Date());
     try { const c = JSON.parse(localStorage.getItem(this.cacheKey()) || 'null'); if (c) { db.weeks = c.weeks || {}; this.info = c.info; this.known = c.known || {}; } } catch (e) { }
     this.setMe(); $('#oMenu').hidden = false; render();
-    try { await this.auth(); await this.pull(); this.listen(); }
+    try { await this.auth(); await this.pull(); this.listen(); ogrNative(); ogrMsgAlert(); }
     catch (e) {
       if (/INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED/.test(e.message)) { this.logout('Oturumun sona erdi; yeniden giriş yap.'); return; }
       this.setSync('çevrimdışı'); setTimeout(() => this.no && this.start(), 20000);
@@ -270,7 +294,7 @@ var Ogr; Ogr = {
     db.weeks[id] = Object.assign({}, loc || { id, sid: 'me', wk, goals: [{}, {}, {}], plan: {}, soru: {}, hd: {}, den: [], eks: [], oz: {}, odak: [] }, { ogr: p }); return true;
   },
   /* öğretmenin mesajları (i/{no}/m) değişince bilgiyi yeniden al */
-  async refreshInfo() { const i = await this.req('i/' + this.no).catch(() => null); if (i && JSON.stringify(i) !== JSON.stringify(this.info)) { this.info = i; this.setMe(); this.cache(); softRender(); } },
+  async refreshInfo() { const i = await this.req('i/' + this.no).catch(() => null); if (i && JSON.stringify(i) !== JSON.stringify(this.info)) { this.info = i; this.setMe(); this.cache(); softRender(); ogrMsgAlert(); } },
   listen() {
     this.es.forEach(e => { try { e.close(); } catch (x) { } }); this.es = [];
     try {
@@ -329,6 +353,7 @@ var Ogr; Ogr = {
   logout(msg, tab) {
     this.tab = tab || 'giris';
     this.es.forEach(e => { try { e.close(); } catch (x) { } }); this.es = [];
+    if (window.RCApp && RCApp.clearCred) try { RCApp.clearCred(); } catch (e) { }
     const no = this.no, ck = this.cacheKey(); this.no = ''; try { if (no) localStorage.removeItem(ck); } catch (e) { } this.token = null; this.sess = no ? { no } : null; if (this.sess) this.sess.rt = ''; this.saveSess();
     db.weeks = {}; this.info = null; this.known = {}; this.loginPage(msg);
   },
