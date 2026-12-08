@@ -18,7 +18,7 @@ const TK_OZ = [['plan', 'Plana uydum'], ['odak', 'Odaklandım (telefon uzaktayd�
 const TK_GENEL = ['Çok iyi', 'İyi', 'Orta', 'Geliştirilmeli'];
 const TK_NEDEN = { B: 'Bilgi eksiği', 'İ': 'İşlem hatası', D: 'Dikkat', S: 'Süre' };
 const TK_ST = { ok: '✓', half: '½', no: '✗' };
-ui.tk = { cid: '', sid: '', wk: '', tab: 'plan' };
+ui.tk = { cid: '', sid: '', wk: '', tab: 'soru' };
 
 /* ---------- tarih ve hafta ---------- */
 function tkIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -136,6 +136,7 @@ function tkCalc(w) {
   for (let g = 0; g < 7; g++) { const k = (w.kitap || {})[g] || {}; const s = n0(k.s), d = n0(k.dk); c['ks' + g] = s || ''; c['kd' + g] = d || ''; KS += s; KD += d; if ((k.ad || '').trim()) kitaplar.add(k.ad.trim()); }
   Object.assign(c, { KS, KD, KSS: KS || '', KDD: KD || '', kitaplar: Array.from(kitaplar), kGun: [0, 1, 2, 3, 4, 5, 6].filter(g => n0(((w.kitap || {})[g] || {}).s) || n0(((w.kitap || {})[g] || {}).dk)).length });
   Object.assign(c, { P, G, H, Q, D, Y, B, T, NET: D - Y / nd, uyum: P ? Math.round(G / P * 100) : null });
+  c.CAL = (T + KD) || G; c.CALS = c.CAL ? fmt1(c.CAL / 60) : ''; // çalışma süresi (dk): soru + kitap (eski haftalarda plan)
   c.PP = P || ''; c.GG = G || ''; c.UY = c.uyum == null ? '' : '%' + c.uyum; c.QQ = Q || ''; c.DD = D || ''; c.YY = Y || ''; c.BB = B || ''; c.TT = T || ''; c.NN = D || Y ? fmt1(c.NET) : '';
   c.ders = tkDersList(w).map(k => {
     const o = ders[k] || { q: 0, d: 0, y: 0, b: 0, t: 0 }; const hd = n0((w.hd || {})[k]);
@@ -164,8 +165,8 @@ PAGES.takip = arg => {
   const ss = studentsOf(t.cid); if (t.sid && !ss.find(s => s.id === t.sid)) t.sid = '';
   const s = t.sid ? get('students', t.sid) : null;
   const thisWk = tkMonday(new Date());
-  let h = `<div class="head"><div><h1>Öğrenci Takip</h1><p class="sub">Haftalık çalışma planı, soru takibi, analiz ve değerlendirme</p></div>
-    ${s ? `<button class="btn grad" data-act="tkPrint">⎙ Haftalık form (PDF)</button>` : `<button class="btn ghost" data-act="tkPrintBlank">⎙ Boş formlar (isimli)</button><button class="btn ant" data-act="tkPrintClass">⎙ Sınıf haftalık özet</button>`}</div>
+  let h = `<div class="head"><div><h1>Öğrenci Takip</h1><p class="sub">Soru takibi, kitap okuma ve değerlendirme</p></div>
+    ${s ? `<button class="btn ghost" data-act="tkBack">← Sınıf listesine dön</button>${typeof msgBtn === 'function' ? `<button class="btn ant" data-act="msgStu" data-id="${s.id}">✉ Mesaj gönder</button>` : ''}<button class="btn grad" data-act="tkPrint">⎙ Haftalık form (PDF)</button>` : `<button class="btn ghost" data-act="tkPrintBlank">⎙ Boş formlar (isimli)</button><button class="btn ant" data-act="tkPrintClass">⎙ Sınıf haftalık özet</button>`}</div>
     <div class="card tk-bar"><select id="tkC">${cs.map(c => `<option value="${c.id}"${c.id === t.cid ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <select id="tkS"><option value="">— Sınıfın genel görünümü —</option>${ss.map(x => `<option value="${x.id}"${x.id === t.sid ? ' selected' : ''}>${esc(x.no)} · ${esc(x.name)}</option>`).join('')}</select>
       <div class="tk-wk"><button class="btn ghost sm" data-act="tkWk" data-d="-1" title="Önceki hafta">◀</button><b>${tkRange(t.wk)}</b><button class="btn ghost sm" data-act="tkWk" data-d="1" title="Sonraki hafta">▶</button>${t.wk !== thisWk ? `<button class="btn ghost sm" data-act="tkWk" data-d="0">Bu hafta</button>` : '<span class="chip g">bu hafta</span>'}</div></div>`;
@@ -189,15 +190,14 @@ function tkStudentBody(s) {
   h += `<div class="tk-top card"><div class="tk-ph">${photoHTML(s)}</div><div class="tk-who"><b>${esc(s.name)}</b><span class="muted">${esc((get('classes', s.cid) || {}).name)} · No ${esc(s.no)}${saved ? '' : ' · <span class="chip">bu hafta için henüz kayıt yok</span>'}${window.Bulut && Bulut.on() && (get('classes', s.cid) || {}).online ? (Bulut.claimed(s.no) ? ` · <span class="chip g">📱 telefondan dolduruyor${Bulut.lastSeen[s.no] ? ' · son veri: ' + ago(Bulut.lastSeen[s.no]) : ''}</span>` : ' · <span class="chip">📱 henüz kayıt olmadı</span>') : ''}${!TK_OGR && typeof msgBtn === 'function' ? ` <button class="btn ghost sm" data-act="msgStu" data-id="${s.id}" style="padding:3px 10px;margin-left:4px">✉ Mesaj gönder</button>` : ''}</span>
       <div class="tk-meta"><label>Hedef sınav<select data-tk="exam">${Object.keys(TK_SINAV).map(k => `<option${w.exam === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
       <label>Hafta no<input type="number" data-tk="no" value="${esc(w.no || '')}" min="1"></label>
-      <label>Hedef süre (saat)<input type="number" data-tk="hSaat" value="${esc(w.hSaat || '')}" min="0" step="0.5"></label>
       <label>Hedef soru<input type="number" data-tk="hSoru" value="${esc(w.hSoru || '')}" min="0"></label></div></div>
-    <div class="tk-kpi">${tkKpi('Planlanan', `<span data-c="PP">${c.PP}</span> dk`, RENKLER[0])}${tkKpi('Gerçekleşen', `<span data-c="GG">${c.GG}</span> dk`, RENKLER[2])}${tkKpi('Uyum oranı', `<span data-c="UY">${c.UY}</span>`, RENKLER[3])}
-      ${tkKpi('Çözülen soru', `<span data-c="QQ">${c.QQ}</span>${w.hSoru ? ' / ' + esc(w.hSoru) : ''}`, RENKLER[1])}${tkKpi('Net', `<span data-c="NN">${c.NN}</span>`, RENKLER[5])}</div></div>`;
-  const tabs = [['plan', '1 · Haftalık Plan'], ['soru', '2 · Soru Takibi'], ['ozet', '3 · Özet ve Analiz'], ['deg', '4 · Değerlendirme'], ['gecmis', 'Geçmiş Haftalar']];
+    <div class="tk-kpi">${tkKpi('Çözülen soru', `<span data-c="QQ">${c.QQ}</span>${w.hSoru ? ' / ' + esc(w.hSoru) : ''}`, RENKLER[1])}${tkKpi('Net', `<span data-c="NN">${c.NN}</span>`, RENKLER[5])}
+      ${tkKpi('Soru süresi', `<span data-c="TT">${c.TT}</span> dk`, RENKLER[0])}${tkKpi('Okunan sayfa', `<span data-c="KSS">${c.KSS}</span>`, RENKLER[2])}</div></div>`;
+  if (!['soru', 'kitap', 'deg', 'gecmis'].includes(t.tab)) t.tab = 'soru';
+  const tabs = [['soru', '1 · Soru Takibi'], ['kitap', '2 · Kitap Okuma'], ['deg', '3 · Değerlendirme'], ['gecmis', 'Geçmiş Haftalar']];
   h += `<div class="tools"><div class="tabs">${tabs.map(([k, l]) => `<button class="${t.tab === k ? 'on' : ''}" data-act="tkTab" data-id="${k}">${l}</button>`).join('')}</div>`;
-  if (t.tab === 'plan' && !Object.values(w.plan || {}).some(a => (a || []).some(filledRow)) && tkPrev(s.id, t.wk)) h += `<span class="spacer"></span><button class="btn ghost sm" data-act="tkCopyPlan">⧉ Geçen haftanın planını kopyala</button>`;
   h += `</div><datalist id="tkDers">${TK_DERS.map(d => `<option value="${d}">`).join('')}</datalist>`;
-  h += ({ plan: tkPlanTab, soru: tkSoruTab, ozet: tkOzetTab, deg: tkDegTab, gecmis: tkGecmisTab }[t.tab] || tkPlanTab)(w, c, s);
+  h += ({ soru: tkSoruTab, kitap: tkKitapTab, deg: tkDegTab, gecmis: tkGecmisTab }[t.tab] || tkSoruTab)(w, c, s);
   return h;
 }
 /* Öğrenci sayfasında kilit: öğrenci bugünü ve en fazla 2 gün öncesini doldurabilir; daha eski günler ve bitmiş haftalar yalnız görüntülenir.
@@ -239,7 +239,7 @@ function tkPlanTab(w, c) {
   return h + tkKitapCard(w, c);
 }
 function tkSoruTab(w, c) {
-  let h = `<div class="card" style="padding:10px"><div class="row" style="padding:4px 6px 10px"><h2 style="margin:0">✏️ Soru çözüm çizelgesi</h2><span class="spacer"></span><span class="muted" style="font-size:13px">D: Doğru · Y: Yanlış · B: Boş · Net = D − Y ÷ ${tkNd(w)} (${esc(w.exam)})</span></div>
+  let h = `<div class="card" style="padding:10px"><div class="row" style="padding:4px 6px 10px"><h2 style="margin:0">✏️ Soru çözüm çizelgesi</h2><span class="spacer"></span><span class="muted" style="font-size:13px">D: Doğru · Y: Yanlış · B: Boş · Net = D − Y ÷ ${tkNd(w)} (${esc(w.exam || "TYT")})</span></div>
     <div class="tbl-wrap"><table class="tk"><thead><tr><th style="width:132px">Gün</th><th>Ders</th><th>Konu</th><th>Kaynak</th><th class="c">Soru</th><th class="c">D</th><th class="c">Y</th><th class="c">B</th><th class="c">Net</th><th class="c">Süre (dk)</th></tr></thead><tbody>`;
   for (let g = 0; g < 7; g++) {
     const n = tkMinRows(w, 'soru', g), rows = tkRows(w, 'soru', g);
@@ -252,7 +252,7 @@ function tkSoruTab(w, c) {
     h += `<tr class="dtot ${g % 2 ? 'odd' : ''}"><td colspan="3" class="muted">Gün toplamı</td><td class="c" data-c="sq${g}">${c['sq' + g]}</td><td class="c" data-c="sd${g}">${c['sd' + g]}</td><td class="c" data-c="sy${g}">${c['sy' + g]}</td><td class="c" data-c="sb${g}">${c['sb' + g]}</td><td class="c" data-c="snt${g}">${c['snt' + g]}</td><td class="c" data-c="st${g}">${c['st' + g]}</td></tr>`;
   }
   h += `</tbody><tfoot><tr><td colspan="4"><b>HAFTALIK TOPLAM</b></td><td class="c" data-c="QQ">${c.QQ}</td><td class="c" data-c="DD">${c.DD}</td><td class="c" data-c="YY">${c.YY}</td><td class="c" data-c="BB">${c.BB}</td><td class="c" data-c="NN">${c.NN}</td><td class="c" data-c="TT">${c.TT}</td></tr></tfoot></table></div>
-    <p class="muted" style="font-size:13px;margin:8px 6px 2px">İpucu: Yanlış ve boş bıraktığı soruları 4. sekmedeki “Eksik konular” listesine ekleyin.</p></div>`;
+    <p class="muted" style="font-size:13px;margin:8px 6px 2px">İpucu: Yanlış ve boş bırakılan soruları “3 · Değerlendirme” sekmesindeki “Eksik konular” listesine ekleyin.</p></div>`;
   return h;
 }
 /* Ekranda: her gün için yarım saatlik kutular; dokununca o kutuya kadar işaretlenir (w.kutu[gün] = kutu sayısı). */
@@ -285,6 +285,11 @@ function tkChart(w, c, print) {
   return s + `<defs><linearGradient id="tkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#4b3fc4"/></linearGradient></defs></svg>`;
 }
 /* Kitap okuma: her gün okunan kitap, sayfa ve süre */
+/* 2 · Kitap okuma sekmesi: gün gün tablo + haftalık özet */
+function tkKitapTab(w, c) {
+  return tkKitapCard(w, c) + `<div class="card"><h2>📖 Bu haftanın kitap özeti</h2><div class="stats" style="margin:0">${tkKpi('Okunan sayfa', c.KS || '0', RENKLER[2])}${tkKpi('Okuma süresi', c.KD ? (c.KD >= 60 ? fmt1(c.KD / 60) + ' sa' : c.KD + ' dk') : '0', RENKLER[3])}${tkKpi('Okunan gün', c.kGun + ' / 7', RENKLER[6])}</div>
+    ${c.kitaplar.length ? `<p style="margin:10px 0 0"><b>Okunan kitap${c.kitaplar.length > 1 ? 'lar' : ''}:</b> ${c.kitaplar.map(esc).join(' · ')}</p>` : ''}</div>`;
+}
 function tkKitapCard(w, c) {
   let h = `<div class="card" style="padding:10px"><div class="row" style="padding:4px 6px 10px"><h2 style="margin:0">📖 Kitap okuma</h2><span class="spacer"></span><span class="muted" style="font-size:13px">Her gün okuduğun kitabı, sayfa sayısını ve süreyi yaz</span></div>
     <div class="tbl-wrap"><table class="tk"><thead><tr><th style="width:132px">Gün</th><th>Okunan kitap</th><th class="c" style="width:110px">Okunan sayfa</th><th class="c" style="width:110px">Süre (dk)</th></tr></thead><tbody>`;
@@ -332,8 +337,7 @@ function tkDegTab(w) {
     <label class="f"><span>Gelecek hafta değiştireceğim şey</span><textarea class="tkin" data-tk="oz.deg">${esc((w.oz || {}).deg || '')}</textarea></label></div>
     <div><div class="card"><h2>👨‍🏫 Öğretmen değerlendirmesi</h2>${TK_OGR ? `${(w.ogr || {}).g ? `<p style="margin:0 0 8px">Genel durum: <span class="chip ${(w.ogr || {}).g === 'Geliştirilmeli' ? 'r' : 'g'}" style="font-size:14px">${esc(w.ogr.g)}</span></p>` : ''}<p style="margin:0;white-space:pre-wrap">${esc((w.ogr || {}).not || '') || '<span class="muted">Öğretmeniniz bu hafta için henüz değerlendirme yazmadı.</span>'}</p>` : `<div class="seg" style="margin-bottom:12px">${TK_GENEL.map((g, i) => `<button class="${(w.ogr || {}).g === g ? 'on' + (i === 3 ? ' x' : i === 2 ? ' w' : '') : ''}" data-act="tkGenel" data-v="${g}">${g}</button>`).join('')}</div>
       <textarea class="tkin" data-tk="ogr.not" placeholder="Görüşleriniz…" style="min-height:110px">${esc((w.ogr || {}).not || '')}</textarea>`}</div>
-    <div class="card"><h2>🎯 Gelecek haftanın odak konuları</h2>${[0, 1, 2, 3].map(i => `<div class="tk-goal"><span class="qn">${i + 1}</span>${tkIn(`odak.${i}`, (w.odak || [])[i])}</div>`).join('')}
-      <button class="btn ghost sm" data-act="tkOdakNext" style="margin-top:6px">→ İlk üçünü gelecek haftanın hedeflerine aktar</button></div></div></div>`;
+    <div class="card"><h2>🎯 Gelecek haftanın odak konuları</h2>${[0, 1, 2, 3].map(i => `<div class="tk-goal"><span class="qn">${i + 1}</span>${tkIn(`odak.${i}`, (w.odak || [])[i])}</div>`).join('')}</div></div></div>`;
   return h;
 }
 function tkGecmisTab(w, c, s) {
@@ -341,17 +345,17 @@ function tkGecmisTab(w, c, s) {
   if (!ws.length) return `<div class="card empty"><b>Henüz kayıtlı hafta yok</b>Bilgi girdiğiniz haftalar burada listelenir.</div>`;
   const rows = ws.map(x => ({ w: x, c: tkCalc(x) }));
   const last = rows.slice(0, 12).reverse(), W = 700, H = 200, L = 34, bw = Math.min(80, (W - L - 10) / Math.max(last.length, 1));
-  const maxS = Math.max(1, ...last.map(r => r.c.G / 60)), maxQ = Math.max(1, ...last.map(r => r.c.Q));
+  const maxS = Math.max(1, ...last.map(r => r.c.CAL / 60)), maxQ = Math.max(1, ...last.map(r => r.c.Q));
   let svg = `<svg viewBox="0 0 ${W} ${H}" class="tk-chart">`;
   last.forEach((r, i) => {
-    const x = L + i * bw + bw * 0.2, b = bw * 0.6, hh = (H - 46) * (r.c.G / 60) / maxS;
-    svg += `<rect x="${x}" y="${H - 26 - hh}" width="${b}" height="${hh}" rx="5" fill="#8b5cf6"/><text x="${x + b / 2}" y="${H - 30 - hh}" text-anchor="middle" font-size="11" font-weight="700" fill="#4b3fc4">${r.c.G ? fmt1(r.c.G / 60) : ''}</text><text x="${x + b / 2}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#26232f">${tkDM(tkDay(r.w.wk, 0))}</text>`;
+    const x = L + i * bw + bw * 0.2, b = bw * 0.6, hh = (H - 46) * (r.c.CAL / 60) / maxS;
+    svg += `<rect x="${x}" y="${H - 26 - hh}" width="${b}" height="${hh}" rx="5" fill="#8b5cf6"/><text x="${x + b / 2}" y="${H - 30 - hh}" text-anchor="middle" font-size="11" font-weight="700" fill="#4b3fc4">${r.c.CAL ? fmt1(r.c.CAL / 60) : ''}</text><text x="${x + b / 2}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#26232f">${tkDM(tkDay(r.w.wk, 0))}</text>`;
   });
   const pts = last.map((r, i) => `${L + i * bw + bw / 2},${H - 26 - (H - 46) * r.c.Q / maxQ}`).join(' ');
   svg += `<polyline points="${pts}" fill="none" stroke="#d0458f" stroke-width="2.5"/>${last.map((r, i) => `<circle cx="${L + i * bw + bw / 2}" cy="${H - 26 - (H - 46) * r.c.Q / maxQ}" r="4" fill="#d0458f"/>`).join('')}</svg>`;
   return `<div class="card"><h2>📈 Son haftalar</h2><div class="row" style="gap:16px;font-size:13px;margin-bottom:6px"><span><i class="lg" style="background:#8b5cf6"></i>Çalışma (saat)</span><span><i class="lg" style="background:#d0458f"></i>Çözülen soru</span></div>${svg}</div>
-    <div class="card" style="padding:8px"><div class="tbl-wrap"><table class="t"><thead><tr><th>Hafta</th><th class="c">Hedef sınav</th><th class="c">Plan (sa)</th><th class="c">Gerçek (sa)</th><th class="c">Uyum</th><th class="c">Soru</th><th class="c">Net</th><th class="c">Hedefler</th><th class="c">Öğretmen</th></tr></thead><tbody>
-    ${rows.map(r => `<tr style="cursor:pointer" data-act="tkOpenWk" data-id="${r.w.wk}"><td><b>${tkRange(r.w.wk)}</b>${r.w.no ? ` <span class="muted">(${esc(r.w.no)}. hafta)</span>` : ''}</td><td class="c">${esc(r.w.exam)}</td><td class="c">${r.c.P ? fmt1(r.c.P / 60) : ''}</td><td class="c">${r.c.G ? fmt1(r.c.G / 60) : ''}</td><td class="c">${r.c.UY}</td><td class="c">${r.c.QQ}</td><td class="c">${r.c.NN}</td><td class="c">${r.c.goalsN ? r.c.goalsOk + '/' + r.c.goalsN : ''}</td><td class="c">${esc((r.w.ogr || {}).g || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
+    <div class="card" style="padding:8px"><div class="tbl-wrap"><table class="t"><thead><tr><th>Hafta</th><th class="c">Hedef sınav</th><th class="c">Soru</th><th class="c">Net</th><th class="c">Çalışma (sa)</th><th class="c">Kitap (sayfa)</th><th class="c">Öğretmen</th></tr></thead><tbody>
+    ${rows.map(r => `<tr style="cursor:pointer" data-act="tkOpenWk" data-id="${r.w.wk}"><td><b>${tkRange(r.w.wk)}</b>${r.w.no ? ` <span class="muted">(${esc(r.w.no)}. hafta)</span>` : ''}</td><td class="c">${esc(r.w.exam)}</td><td class="c">${r.c.QQ}</td><td class="c">${r.c.NN}</td><td class="c">${r.c.CALS}</td><td class="c">${r.c.KSS}</td><td class="c">${esc((r.w.ogr || {}).g || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 function tkClassView(ss) {
   const t = ui.tk;
@@ -359,12 +363,12 @@ function tkClassView(ss) {
   const rows = ss.map(s => { const w = get('weeks', tkId(s.id, t.wk)); return { s, w, c: w ? tkCalc(w) : null }; });
   const act = rows.filter(r => r.w);
   const sum = (f) => act.reduce((a, r) => a + f(r), 0);
-  let h = (typeof msgBtn === 'function' ? `<div class="row" style="margin-bottom:10px"><span class="spacer"></span>${msgBtn(t.cid)}</div>` : '') + `<div class="stats">${tkKpi('Kaydı olan öğrenci', `${act.length}/${ss.length}`, RENKLER[6])}${tkKpi('Ort. çalışma', act.length ? fmt1(sum(r => r.c.G) / 60 / act.length) + ' sa' : '–', RENKLER[2])}
-    ${tkKpi('Ort. uyum', (() => { const u = act.filter(r => r.c.uyum != null); return u.length ? '%' + Math.round(u.reduce((a, r) => a + r.c.uyum, 0) / u.length) : '–'; })(), RENKLER[3])}${tkKpi('Toplam soru', sum(r => r.c.Q) || '–', RENKLER[1])}${tkKpi('Geliştirilmeli', act.filter(r => (r.w.ogr || {}).g === 'Geliştirilmeli').length, RENKLER[7])}</div>
-    <div class="card" style="padding:8px"><div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>No</th><th>Ad Soyad</th><th class="c">Hedef (sa)</th><th class="c">Plan (sa)</th><th class="c">Gerçek (sa)</th><th class="c">Uyum</th><th class="c">Soru</th><th class="c">Net</th><th class="c">Kitap (sayfa)</th><th class="c">Hedefler</th><th class="c">Öğretmen</th>${tkOnline() ? '<th class="c">📱</th>' : ''}</tr></thead><tbody>
+  let h = (typeof msgBtn === 'function' ? `<div class="row" style="margin-bottom:10px"><span class="spacer"></span>${msgBtn(t.cid)}</div>` : '') + `<div class="stats">${tkKpi('Kaydı olan öğrenci', `${act.length}/${ss.length}`, RENKLER[6])}${tkKpi('Ort. çalışma', act.length ? fmt1(sum(r => r.c.CAL) / 60 / act.length) + ' sa' : '–', RENKLER[2])}
+    ${tkKpi('Toplam soru', sum(r => r.c.Q) || '–', RENKLER[1])}${tkKpi('Okunan sayfa', sum(r => r.c.KS) || '–', RENKLER[3])}${tkKpi('Geliştirilmeli', act.filter(r => (r.w.ogr || {}).g === 'Geliştirilmeli').length, RENKLER[7])}</div>
+    <div class="card" style="padding:8px"><div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>No</th><th>Ad Soyad</th><th class="c">Soru</th><th class="c">Net</th><th class="c">Çalışma (sa)</th><th class="c">Kitap (sayfa)</th><th class="c">Öğretmen</th>${tkOnline() ? '<th class="c">📱</th>' : ''}</tr></thead><tbody>
     ${rows.map(({ s, w, c }) => `<tr style="cursor:pointer" data-act="tkPick" data-id="${s.id}"><td>${s.photo ? `<img class="mini" src="${s.photo}" alt="">` : ''}</td><td><b>${esc(s.no)}</b></td><td style="white-space:nowrap">${esc(s.name)}</td>
-      ${w ? `<td class="c">${esc(w.hSaat || '')}</td><td class="c">${c.P ? fmt1(c.P / 60) : ''}</td><td class="c"><b>${c.G ? fmt1(c.G / 60) : ''}</b></td><td class="c ${c.uyum != null && c.uyum < 60 ? 'neg' : ''}">${c.UY}</td><td class="c">${c.QQ}${w.hSoru ? '<span class="muted">/' + esc(w.hSoru) + '</span>' : ''}</td><td class="c">${c.NN}</td><td class="c">${c.KSS}</td><td class="c">${c.goalsN ? c.goalsOk + '/' + c.goalsN : ''}</td><td class="c">${esc((w.ogr || {}).g || '')}</td>`
-      : `<td colspan="9" class="muted c">bu hafta kayıt yok — doldurmak için tıklayın</td>`}${tkOnline() ? `<td class="c">${Bulut.claimed(s.no) ? '<span class="chip g" title="Telefondan kayıtlı">✓</span>' : '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`;
+      ${w ? `<td class="c">${c.QQ}${w.hSoru ? '<span class="muted">/' + esc(w.hSoru) + '</span>' : ''}</td><td class="c">${c.NN}</td><td class="c"><b>${c.CALS}</b></td><td class="c">${c.KSS}</td><td class="c">${esc((w.ogr || {}).g || '')}</td>`
+      : `<td colspan="5" class="muted c">bu hafta kayıt yok — doldurmak için tıklayın</td>`}${tkOnline() ? `<td class="c">${Bulut.claimed(s.no) ? '<span class="chip g" title="Telefondan kayıtlı">✓</span>' : '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`;
   return h;
 }
 
@@ -372,9 +376,10 @@ function tkClassView(ss) {
 Object.assign(ACT, {
   tkBox: el => { const g = el.dataset.g, k = +el.dataset.k; tkEdit(w => { const cur = n0((w.kutu || {})[g]); w.kutu = Object.assign({}, w.kutu, { [g]: cur === k + 1 ? k : k + 1 }); }); render(); },
   tkTab: el => { ui.tk.tab = el.dataset.id; render(); },
+  tkBack: () => { ui.tk.sid = ''; render(); window.scrollTo(0, 0); },
   tkWk: el => { const d = +el.dataset.d; ui.tk.wk = d ? tkShift(ui.tk.wk, d) : tkMonday(new Date()); render(); },
   tkPick: el => { ui.tk.sid = el.dataset.id; render(); window.scrollTo(0, 0); },
-  tkOpenWk: el => { ui.tk.wk = el.dataset.id; ui.tk.tab = 'plan'; render(); window.scrollTo(0, 0); },
+  tkOpenWk: el => { ui.tk.wk = el.dataset.id; ui.tk.tab = 'soru'; render(); window.scrollTo(0, 0); },
   tkSt: el => { tkEdit(w => { const p = `plan.${el.dataset.g}.${el.dataset.i}.st`; tkSet(w, p, tkVal(w, p) === el.dataset.v ? '' : el.dataset.v); }); render(); },
   tkAdd: el => { tkEdit(w => { const g = el.dataset.g, part = el.dataset.p; w[part] = w[part] || {}; const a = w[part][g] = (w[part][g] || []).slice(); while (a.length < tkMinRows(w, part, g)) a.push({}); a.push({}); }); render(); },
   tkAddList: el => { tkEdit(w => { w[el.dataset.p] = (w[el.dataset.p] || []).concat([{}]); }); render(); },
@@ -394,7 +399,7 @@ Object.assign(ACT, {
   tkPrint: () => { const s = get('students', ui.tk.sid); doPrint(tkPrintWeek(s, tkCur()), `${s.no || ''} ${s.name} - Haftalık Takip ${ui.tk.wk}`); },
   tkPrintBlank: () => { const ss = studentsOf(ui.tk.cid); if (!ss.length) return toast('Sınıfta öğrenci yok'); doPrint(ss.map(s => tkPrintWeek(s, get('weeks', tkId(s.id, ui.tk.wk)) || tkNew(s.id, ui.tk.wk), true)).join(''), `${(get('classes', ui.tk.cid) || {}).name || ''} Haftalık Formlar ${ui.tk.wk}`.replace('/', '-')); },
   tkPrintClass: () => doPrint(tkPrintClass(), `${(get('classes', ui.tk.cid) || {}).name || ''} Haftalık Özet ${ui.tk.wk}`.replace('/', '-')),
-  tkGo: el => { const s = get('students', el.dataset.id); if (s) { ui.tk.cid = s.cid; ui.tk.sid = s.id; ui.tk.tab = 'plan'; } go('takip'); },
+  tkGo: el => { const s = get('students', el.dataset.id); if (s) { ui.tk.cid = s.cid; ui.tk.sid = s.id; ui.tk.tab = 'soru'; } go('takip'); },
 });
 document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || !t.dataset.tk || route.page !== 'takip' || t.type === 'checkbox' || t.tagName === 'SELECT') return;
@@ -415,27 +420,15 @@ function tkPrintWeek(s, w, blankish) {
   const c = tkCalc(w), cl = get('classes', s.cid) || {}, st = settings(), nd = tkNd(w);
   const v = x => x == null || x === '' ? '' : esc(x);
   const head = (t, sub, n) => `<div class="tp-h"><div><b>${t}</b><span>${sub}</span></div><div class="tp-r">Hafta: <b>${tkDM(tkDay(w.wk, 0))}.${tkDay(w.wk, 0).getFullYear()} – ${tkDM(tkDay(w.wk, 6))}.${tkDay(w.wk, 6).getFullYear()}</b><br>Öğrenci: <b>${esc(s.name)}</b></div></div>`;
-  const foot = n => `<div class="tp-f"><span>Haftalık Çalışma Takip Formu · ${esc(st.school || '')}</span><span>Sayfa ${n} / 4</span></div>`;
+  const foot = n => `<div class="tp-f"><span>Haftalık Çalışma Takip Formu · ${esc(st.school || '')}</span><span>Sayfa ${n} / 3</span></div>`;
   const sec = t => `<div class="tp-s">${t}</div>`;
   const box = on => `<span class="tp-o${on ? ' on' : ''}"></span>`;
-  // 1. sayfa
-  let h = `<div class="pg tp">${head('HAFTALIK ÇALIŞMA PLANI', 'Planla · Uygula · Kontrol et — haftanın başında doldurulur, gün gün işaretlenir')}
-    <div class="tp-info"><div><i>Ad Soyad:</i> ${esc(s.name)}</div><div><i>Sınıf / Okul:</i> ${esc(cl.name || '')} · No ${esc(s.no || '')}${st.school ? ' · ' + esc(st.school) : ''}</div>
-      <div><i>Hedef Sınav:</i> ${v(w.exam)}</div><div><i>Hafta No:</i> ${v(w.no)} &nbsp; <i>Öğretmen:</i> ${v(st.teacher)}</div>
-      <div><i>Haftalık hedef çalışma süresi:</i> ${v(w.hSaat) || '_____'} saat</div><div><i>Haftalık hedef soru:</i> ${v(w.hSoru) || '_____'}</div></div>
-    ${sec('Bu Haftanın 3 Ana Hedefi')}${[0, 1, 2].map(i => { const g = (w.goals || [])[i] || {}; return `<div class="tp-line"><b>${i + 1}</b><span>${v(g.t)}</span><em>Tamam ${box(g.ok)}</em></div>`; }).join('')}
-    ${sec('Günlük Plan ve Gerçekleşen <small>✓ = tamamlandı · ½ = yarım kaldı · ✗ = yapılmadı</small>')}
-    <table class="tp-t"><thead><tr><th style="width:21mm">Gün</th><th style="width:24mm">Ders</th><th>Konu / Etkinlik</th><th style="width:24mm">Kaynak / Sayfa</th><th style="width:11mm">Plan (dk)</th><th style="width:11mm">Gerçek (dk)</th><th style="width:11mm">Soru hedefi</th><th style="width:17mm">Durum<br>✓ ½ ✗</th></tr></thead><tbody>`;
-  for (let g = 0; g < 7; g++) {
-    const rows = tkRows(w, 'plan', g); const n = Math.max(3, rows.length);
-    for (let i = 0; i < n; i++) {
-      const r = rows[i] || {};
-      h += `<tr class="${i === 0 ? 'ds' : ''}">${i === 0 ? `<td rowspan="${n}" class="tp-d ${g >= 5 ? 'we' : ''}"><b>${TK_GUN[g]}</b><br>Tarih: ${tkDM(tkDay(w.wk, g))}<br>Toplam: ${c['pr' + g] || '____'} dk</td>` : ''}<td>${v(r.ders)}</td><td>${v(r.konu)}</td><td>${v(r.kay)}</td><td class="c">${v(r.p)}</td><td class="c">${v(r.r)}</td><td class="c">${v(r.h)}</td><td class="c">${box(r.st === 'ok')}${box(r.st === 'half')}${box(r.st === 'no')}</td></tr>`;
-    }
-  }
-  h += `</tbody></table><div class="tp-tot"><b>HAFTA TOPLAMI</b><span>Planlanan: <b>${c.PP || '_____'}</b> dk</span><span>Gerçekleşen: <b>${c.GG || '_____'}</b> dk</span><span>Uyum oranı: <b>${c.UY || '%_____'}</b></span></div>${foot(1)}</div>`;
+  let h = '';
   // 2. sayfa
-  h += `<div class="pg tp">${head('GÜNLÜK SORU TAKİBİ', `Her çalışmadan sonra doldur · Net = Doğru − (Yanlış ÷ ${nd})`)}${sec('Soru Çözüm Çizelgesi <small>D: Doğru · Y: Yanlış · B: Boş</small>')}
+  h += `<div class="pg tp">${head('GÜNLÜK SORU TAKİBİ', `Her çalışmadan sonra doldur · Net = Doğru − (Yanlış ÷ ${nd})`)}
+    <div class="tp-info"><div><i>Ad Soyad:</i> ${esc(s.name)}</div><div><i>Sınıf / Okul:</i> ${esc(cl.name || '')} · No ${esc(s.no || '')}${st.school ? ' · ' + esc(st.school) : ''}</div>
+      <div><i>Hedef Sınav:</i> ${v(w.exam)}</div><div><i>Hafta No:</i> ${v(w.no)} &nbsp; <i>Öğretmen:</i> ${v(st.teacher)}</div><div><i>Haftalık hedef soru:</i> ${v(w.hSoru) || '_____'}</div></div>
+    ${sec('Soru Çözüm Çizelgesi <small>D: Doğru · Y: Yanlış · B: Boş</small>')}
     <table class="tp-t"><thead><tr><th style="width:21mm">Gün</th><th style="width:24mm">Ders</th><th>Konu</th><th style="width:26mm">Kaynak</th><th style="width:10mm">Soru</th><th style="width:9mm">D</th><th style="width:9mm">Y</th><th style="width:9mm">B</th><th style="width:11mm">Net</th><th style="width:11mm">Süre (dk)</th></tr></thead><tbody>`;
   for (let g = 0; g < 7; g++) {
     const rows = tkRows(w, 'soru', g); const n = Math.max(3, rows.length);
@@ -446,24 +439,14 @@ function tkPrintWeek(s, w, blankish) {
     h += `<tr class="tp-dt"><td colspan="3">Gün toplamı</td><td class="c">${c['sq' + g]}</td><td class="c">${c['sd' + g]}</td><td class="c">${c['sy' + g]}</td><td class="c">${c['sb' + g]}</td><td class="c">${c['snt' + g]}</td><td class="c">${c['st' + g]}</td></tr>`;
   }
   h += `</tbody><tfoot><tr><td colspan="4">HAFTALIK TOPLAM</td><td class="c">${c.QQ}</td><td class="c">${c.DD}</td><td class="c">${c.YY}</td><td class="c">${c.BB}</td><td class="c">${c.NN}</td><td class="c">${c.TT}</td></tr></tfoot></table>
-    <p class="tp-tip">İpucu: Yanlış ve boş bıraktığın soruları işaretle; 4. sayfadaki “Eksik Konular” listesine aktar.</p>${foot(2)}</div>`;
-  // 3. sayfa
-  const ds = c.ders.slice(); while (ds.length < 8) ds.push(null);
-  const cols = (TK_SINAV[w.exam] || TK_SINAV.TYT).cols; const den = (w.den || []).filter(Boolean).slice(); while (den.length < 4) den.push(null);
-  h += `<div class="pg tp">${head('HAFTALIK ÖZET VE ANALİZ', 'Hafta sonunda doldurulur · Sayılar 2. sayfadan aktarılır')}${sec('Ders Bazında Haftalık Sonuç')}
-    <table class="tp-t"><thead><tr><th>Ders</th><th>Hedef soru</th><th>Çözülen</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th><th>Başarı %</th><th>Süre (saat)</th><th style="width:26mm">Hedefe ulaştı mı?</th></tr></thead><tbody>
-    ${ds.map(x => x ? `<tr><td>${esc(x.k)}</td><td class="c">${x.hd || ''}</td><td class="c">${x.q || ''}</td><td class="c">${x.d || ''}</td><td class="c">${x.y || ''}</td><td class="c">${x.b || ''}</td><td class="c">${x.q ? fmt1(x.net) : ''}</td><td class="c">${x.bas == null ? '' : '%' + x.bas}</td><td class="c">${x.saat ? fmt1(x.saat) : ''}</td><td class="c">${box(x.ul === true)} Evet ${box(x.ul === false)} Hayır</td></tr>`
-    : `<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="c">${box()} Evet ${box()} Hayır</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td>TOPLAM</td><td></td><td class="c">${c.QQ}</td><td class="c">${c.DD}</td><td class="c">${c.YY}</td><td class="c">${c.BB}</td><td class="c">${c.NN}</td><td class="c">${c.Q ? '%' + Math.round(c.D / c.Q * 100) : ''}</td><td class="c">${c.T ? fmt1(c.T / 60) : ''}</td><td></td></tr></tfoot></table>
-    ${sec('Günlük Çalışma Süresi Grafiği <small>1 kutu = 30 dk</small>')}<div class="tp-chart">${tkChart(w, c, true)}</div>
-    <p class="tp-tip">Kesikli kırmızı çizgi günlük hedef süreyi gösterir; çizginin altında kalan günleri birlikte konuşun.</p>
-    ${sec('Kitap Okuma')}<table class="tp-t"><thead><tr><th style="width:22mm"></th>${TK_GUN.map(g => `<th>${g}</th>`).join('')}<th>Toplam</th></tr></thead><tbody>
-    <tr><td>Kitap</td>${[0, 1, 2, 3, 4, 5, 6].map(g => `<td style="font-size:7pt">${v(((w.kitap || {})[g] || {}).ad)}</td>`).join('')}<td></td></tr>
-    <tr><td>Sayfa</td>${[0, 1, 2, 3, 4, 5, 6].map(g => `<td class="c">${c['ks' + g]}</td>`).join('')}<td class="c"><b>${c.KSS}</b></td></tr>
-    <tr><td>Süre (dk)</td>${[0, 1, 2, 3, 4, 5, 6].map(g => `<td class="c">${c['kd' + g]}</td>`).join('')}<td class="c"><b>${c.KDD}</b></td></tr></tbody></table>
-    ${sec('Bu Haftaki Deneme Sınavları')}<table class="tp-t"><thead><tr><th>Deneme Adı / Yayın</th><th>Tarih</th>${cols.map(k => `<th>${esc(k)}</th>`).join('')}<th>Toplam Net</th><th>Puan</th><th>Sıralama</th></tr></thead><tbody>
-    ${den.map(x => x ? `<tr><td>${v(x.ad)}</td><td class="c">${v(x.tar)}</td>${cols.map(k => `<td class="c">${v((x.s || {})[k])}</td>`).join('')}<td class="c"><b>${(() => { const sm = Object.values(x.s || {}).reduce((a, y) => a + n0(y), 0); return sm ? fmt1(sm) : ''; })()}</b></td><td class="c">${v(x.puan)}</td><td class="c">${v(x.sira)}</td></tr>`
-    : `<tr><td>&nbsp;</td><td></td>${cols.map(() => '<td></td>').join('')}<td></td><td></td><td></td></tr>`).join('')}</tbody></table>${foot(3)}</div>`;
+    <p class="tp-tip">İpucu: Yanlış ve boş bıraktığın soruları işaretle; 3. sayfadaki “Eksik Konular” listesine aktar.</p>${foot(1)}</div>`;
+  // 2. sayfa: kitap okuma
+  h += `<div class="pg tp">${head('KİTAP OKUMA', 'Her gün okuduğun kitabı, sayfa sayısını ve süreyi yaz')}${sec('Günlük Kitap Okuma')}
+    <table class="tp-t"><thead><tr><th style="width:24mm">Gün</th><th>Okunan kitap</th><th style="width:24mm">Okunan sayfa</th><th style="width:24mm">Süre (dk)</th></tr></thead><tbody>
+    ${[0, 1, 2, 3, 4, 5, 6].map(g => `<tr style="height:13mm"><td class="tp-d ${g >= 5 ? 'we' : ''}"><b>${TK_GUN[g]}</b><br>${tkDM(tkDay(w.wk, g))}</td><td>${v(((w.kitap || {})[g] || {}).ad)}</td><td class="c">${c['ks' + g]}</td><td class="c">${c['kd' + g]}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="2">HAFTA TOPLAMI${c.kGun ? ` · okunan gün: ${c.kGun} / 7` : ''}</td><td class="c">${c.KSS}</td><td class="c">${c.KDD}</td></tr></tfoot></table>
+    ${c.kitaplar.length ? `<p class="tp-tip"><b>Okunan kitap${c.kitaplar.length > 1 ? 'lar' : ''}:</b> ${c.kitaplar.map(esc).join(' · ')}</p>` : ''}
+    ${sec('Haftanın Özeti')}<div class="tp-tot"><span>Çözülen soru: <b>${c.QQ || '_____'}</b></span><span>Net: <b>${c.NN || '_____'}</b></span><span>Soru süresi: <b>${c.TT || '_____'}</b> dk</span><span>Okunan sayfa: <b>${c.KSS || '_____'}</b></span></div>${foot(2)}</div>`;
   // 4. sayfa
   const eks = (w.eks || []).filter(Boolean).slice(); while (eks.length < 8) eks.push(null);
   const trd = x => { if (!x) return ''; const p = x.split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : x; };
@@ -473,14 +456,14 @@ function tkPrintWeek(s, w, blankish) {
     ${sec('Öğrenci Öz Değerlendirmesi <small>1 = çok zayıf … 5 = çok iyi</small>')}<div class="tp-oz">${TK_OZ.map(([k, l]) => `<div><span>${l}</span><em>${[1, 2, 3, 4, 5].map(n => `<i class="${(w.oz || {})[k] === n ? 'on' : ''}">${n}</i>`).join('')}</em></div>`).join('')}</div>
     <div class="tp-2"><div><b>Bu hafta en iyi yaptığım şey:</b><p>${v((w.oz || {}).iyi)}</p></div><div><b>Gelecek hafta değiştireceğim şey:</b><p>${v((w.oz || {}).deg)}</p></div></div>
     ${sec('Öğretmen Değerlendirmesi')}<div class="tp-ogr"><div><b>Genel durum:</b> ${TK_GENEL.map(g => `${box((w.ogr || {}).g === g)} ${g}`).join(' &nbsp; ')}</div><p>${v((w.ogr || {}).not)}</p></div>
-    ${sec('Gelecek Haftanın Odak Konuları')}${[0, 1, 2, 3].map(i => `<div class="tp-line"><b>${i + 1}</b><span>${v((w.odak || [])[i])}</span></div>`).join('')}${foot(4)}</div>`;
+    ${sec('Gelecek Haftanın Odak Konuları')}${[0, 1, 2, 3].map(i => `<div class="tp-line"><b>${i + 1}</b><span>${v((w.odak || [])[i])}</span></div>`).join('')}${foot(3)}</div>`;
   return h;
 }
 function tkPrintClass() {
   const cl = get('classes', ui.tk.cid) || {}; const ss = studentsOf(ui.tk.cid);
   return `<style>@page{size:A4 landscape;margin:9mm}</style><div class="pg"><div class="ps-h"><span style="font-size:9pt;color:#666">${esc(settings().school || '')}</span><b>${esc(cl.name || '')} Sınıfı — Haftalık Çalışma Özeti</b><span style="font-size:9pt;color:#666">${tkRange(ui.tk.wk)}</span></div>
-    <table class="ps"><thead><tr><th>No</th><th>Ad Soyad</th><th>Hedef sınav</th><th>Hedef (sa)</th><th>Plan (sa)</th><th>Gerçek (sa)</th><th>Uyum</th><th>Hedef soru</th><th>Çözülen</th><th>Doğru</th><th>Yanlış</th><th>Net</th><th>Kitap (sayfa)</th><th>Hedefler</th><th>Öğretmen</th></tr></thead><tbody>
-    ${ss.map(s => { const w = get('weeks', tkId(s.id, ui.tk.wk)); const c = w ? tkCalc(w) : null; return `<tr><td><b>${esc(s.no)}</b></td><td class="l">${esc(s.name)}</td>${w ? `<td>${esc(w.exam)}</td><td>${esc(w.hSaat || '')}</td><td>${c.P ? fmt1(c.P / 60) : ''}</td><td>${c.G ? fmt1(c.G / 60) : ''}</td><td>${c.UY}</td><td>${esc(w.hSoru || '')}</td><td>${c.QQ}</td><td>${c.DD}</td><td>${c.YY}</td><td>${c.NN}</td><td>${c.KSS}</td><td>${c.goalsN ? c.goalsOk + '/' + c.goalsN : ''}</td><td>${esc((w.ogr || {}).g || '')}</td>` : '<td colspan="13" style="color:#999">kayıt yok</td>'}</tr>`; }).join('')}</tbody></table></div>`;
+    <table class="ps"><thead><tr><th>No</th><th>Ad Soyad</th><th>Hedef sınav</th><th>Hedef soru</th><th>Çözülen</th><th>Doğru</th><th>Yanlış</th><th>Net</th><th>Çalışma (sa)</th><th>Kitap (sayfa)</th><th>Öğretmen</th></tr></thead><tbody>
+    ${ss.map(s => { const w = get('weeks', tkId(s.id, ui.tk.wk)); const c = w ? tkCalc(w) : null; return `<tr><td><b>${esc(s.no)}</b></td><td class="l">${esc(s.name)}</td>${w ? `<td>${esc(w.exam)}</td><td>${esc(w.hSoru || '')}</td><td>${c.QQ}</td><td>${c.DD}</td><td>${c.YY}</td><td>${c.NN}</td><td>${c.CALS}</td><td>${c.KSS}</td><td>${esc((w.ogr || {}).g || '')}</td>` : '<td colspan="9" style="color:#999">kayıt yok</td>'}</tr>`; }).join('')}</tbody></table></div>`;
 }
 
 function tkOnline() { const c = get('classes', ui.tk.cid); return !!(window.Bulut && Bulut.on() && c && c.online); }
