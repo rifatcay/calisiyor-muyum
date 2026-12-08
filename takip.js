@@ -336,8 +336,7 @@ function tkDegTab(w) {
   h += `<label class="f" style="margin-top:12px"><span>Bu hafta en iyi yaptığım şey</span><textarea class="tkin" data-tk="oz.iyi">${esc((w.oz || {}).iyi || '')}</textarea></label>
     <label class="f"><span>Gelecek hafta değiştireceğim şey</span><textarea class="tkin" data-tk="oz.deg">${esc((w.oz || {}).deg || '')}</textarea></label></div>
     <div><div class="card"><h2>👨‍🏫 Öğretmen değerlendirmesi</h2>${TK_OGR ? `${(w.ogr || {}).g ? `<p style="margin:0 0 8px">Genel durum: <span class="chip ${(w.ogr || {}).g === 'Geliştirilmeli' ? 'r' : 'g'}" style="font-size:14px">${esc(w.ogr.g)}</span></p>` : ''}<p style="margin:0;white-space:pre-wrap">${esc((w.ogr || {}).not || '') || '<span class="muted">Öğretmeniniz bu hafta için henüz değerlendirme yazmadı.</span>'}</p>` : `<div class="seg" style="margin-bottom:12px">${TK_GENEL.map((g, i) => `<button class="${(w.ogr || {}).g === g ? 'on' + (i === 3 ? ' x' : i === 2 ? ' w' : '') : ''}" data-act="tkGenel" data-v="${g}">${g}</button>`).join('')}</div>
-      <textarea class="tkin" data-tk="ogr.not" placeholder="Görüşleriniz…" style="min-height:110px">${esc((w.ogr || {}).not || '')}</textarea>`}</div>
-    <div class="card"><h2>🎯 Gelecek haftanın odak konuları</h2>${[0, 1, 2, 3].map(i => `<div class="tk-goal"><span class="qn">${i + 1}</span>${tkIn(`odak.${i}`, (w.odak || [])[i])}</div>`).join('')}</div></div></div>`;
+      <textarea class="tkin" data-tk="ogr.not" placeholder="Görüşleriniz…" style="min-height:110px">${esc((w.ogr || {}).not || '')}</textarea>`}</div></div></div>`;
   return h;
 }
 function tkGecmisTab(w, c, s) {
@@ -455,8 +454,7 @@ function tkPrintWeek(s, w, blankish) {
     ${eks.map(x => x ? `<tr><td>${v(x.ders)}</td><td>${v(x.konu)}</td><td class="c">${v(x.ne)}</td><td>${v(x.yap)}</td><td class="c">${trd(x.tar)}</td><td class="c">${box(x.y1)}</td><td class="c">${box(x.y2)}</td></tr>` : `<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td class="c">${box()}</td><td class="c">${box()}</td></tr>`).join('')}</tbody></table>
     ${sec('Öğrenci Öz Değerlendirmesi <small>1 = çok zayıf … 5 = çok iyi</small>')}<div class="tp-oz">${TK_OZ.map(([k, l]) => `<div><span>${l}</span><em>${[1, 2, 3, 4, 5].map(n => `<i class="${(w.oz || {})[k] === n ? 'on' : ''}">${n}</i>`).join('')}</em></div>`).join('')}</div>
     <div class="tp-2"><div><b>Bu hafta en iyi yaptığım şey:</b><p>${v((w.oz || {}).iyi)}</p></div><div><b>Gelecek hafta değiştireceğim şey:</b><p>${v((w.oz || {}).deg)}</p></div></div>
-    ${sec('Öğretmen Değerlendirmesi')}<div class="tp-ogr"><div><b>Genel durum:</b> ${TK_GENEL.map(g => `${box((w.ogr || {}).g === g)} ${g}`).join(' &nbsp; ')}</div><p>${v((w.ogr || {}).not)}</p></div>
-    ${sec('Gelecek Haftanın Odak Konuları')}${[0, 1, 2, 3].map(i => `<div class="tp-line"><b>${i + 1}</b><span>${v((w.odak || [])[i])}</span></div>`).join('')}${foot(3)}</div>`;
+    ${sec('Öğretmen Değerlendirmesi')}<div class="tp-ogr"><div><b>Genel durum:</b> ${TK_GENEL.map(g => `${box((w.ogr || {}).g === g)} ${g}`).join(' &nbsp; ')}</div><p>${v((w.ogr || {}).not)}</p></div>${foot(3)}</div>`;
   return h;
 }
 function tkPrintClass() {
