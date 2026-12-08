@@ -39,18 +39,42 @@ function ogrMsgs() {
   if (!m.length) return '';
   let seen = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; } catch (e) { }
   const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  const card = x => `<div class="msg${(x.at || 0) > seen ? ' yeni' : ''}"><div class="mh"><b>✉ ${esc(x.k || 'Öğretmenin')}</b>${(x.at || 0) > seen ? '<span class="chip">YENİ</span>' : ''}<small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div></div>`;
+  const card = x => `<div class="msg${(x.at || 0) > seen ? ' yeni' : ''}"><div class="mh"><b>✉ ${esc(x.k || 'Öğretmenin')}</b>${(x.at || 0) > seen ? '<span class="chip">YENİ</span>' : ''}<small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div>${ogrReplies(x)}</div>`;
   const yeni = m.filter(x => (x.at || 0) > seen);
   return `<div class="card msgs">${(yeni.length ? yeni : m.slice(0, 1)).map(card).join('')}
     ${yeni.length ? `<button class="btn sm" data-act="msgSeen">Okudum ✓</button>` : ''}
     ${m.length > (yeni.length || 1) ? `<details><summary>Önceki mesajlar (${m.length - (yeni.length || 1)})</summary>${m.slice(yeni.length || 1).map(card).join('')}</details>` : ''}</div>`;
 }
+/* Bireysel mesaja (b: 1) cevap: y/{no}/{mesaj}/{cevap} — yalnız öğretmen görür */
+function ogrReplies(x) {
+  if (!x || x.b !== 1) return '';
+  const rs = Object.values((Ogr.y || {})[x.id] || {}).filter(r => r && r.t).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return `${rs.map(r => `<div class="cvp"><small>Senin cevabın · ${tarih(r.at)}</small><div>${esc(r.t)}</div></div>`).join('')}<button class="btn ghost sm" data-act="msgReply" data-id="${esc(x.id)}" style="margin-top:6px">↩ Cevap yaz</button>`;
+}
+ACT.msgReply = el => {
+  const mid = el.dataset.id; const m = ((Ogr.info || {}).m || {})[mid] || {};
+  openModal(`<h2>↩ Öğretmenine cevap yaz</h2><div class="card msgs" style="margin:0 0 10px"><div class="msg"><div class="mt">${esc(m.t || '')}</div></div></div>
+    <textarea id="cvpT" maxlength="1000" style="min-height:110px" placeholder="Cevabını yaz… (yalnızca öğretmenin görür)"></textarea>
+    <div class="actions"><button class="btn ghost" data-act="close">Vazgeç</button><button class="btn grad" id="cvpGo">Gönder</button></div>`);
+  setTimeout(() => { const t = $('#cvpT'); if (t) t.focus(); }, 50);
+  $('#cvpGo').onclick = async () => {
+    const t = $('#cvpT').value.trim(); if (!t) return toast('Cevap boş');
+    $('#cvpGo').disabled = true;
+    const r = { t, at: now(), w: Ogr.sess.uid, s: { '.sv': 'timestamp' } };
+    try {
+      const j = await Ogr.req('y/' + Ogr.no + '/' + mid, 'POST', r);
+      Ogr.y = Ogr.y || {}; Ogr.y[mid] = Object.assign({}, Ogr.y[mid], { [(j && j.name) || ('x' + now())]: { t, at: r.at } });
+      ACT.msgSeen(); toast('Cevabın gönderildi ✓');
+    } catch (e) { $('#cvpGo').disabled = false; toast(e.status === 401 || e.status === 403 ? 'Cevap gönderilemedi: öğretmenin cevap yazmayı henüz açmamış.' : 'Gönderilemedi: ' + e.message); }
+  };
+};
 ACT.close = closeModal;
 ACT.msgSeen = () => { const t = now(); try { localStorage.setItem('rct_msg_seen_' + Ogr.no, String(t)); localStorage.setItem('rct_msg_alert_' + Ogr.no, String(t)); } catch (e) { } if (window.RCApp && RCApp.seen) try { RCApp.seen(String(t)); } catch (e) { } closeModal(); render(); };
 /* Yeni mesaj gelince ekranda uyarı (uygulama açıkken). Uygulama kapalıyken bildirimi telefondaki Çalışıyorum uygulaması gösterir (RCApp). */
 function ogrMsgAlert() {
   if (!Ogr.no) return;
-  const m = Object.values((Ogr.info || {}).m || {}).filter(x => x && x.t);
+  const m = Object.entries((Ogr.info || {}).m || {}).filter(([, x]) => x && x.t).map(([id, x]) => Object.assign({ id }, x));
   let seen = 0, alerted = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; alerted = +localStorage.getItem('rct_msg_alert_' + Ogr.no) || 0; } catch (e) { }
   const yeni = m.filter(x => (x.at || 0) > Math.max(seen, alerted)).sort((a, b) => (a.at || 0) - (b.at || 0));
   if (!yeni.length) return;
@@ -60,7 +84,7 @@ function ogrMsgAlert() {
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { }
   if (!$('#modal').hidden) { toast('✉ Öğretmeninden yeni mesaj var'); render(); return; }
   const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  openModal(`<h2>✉ ${yeni.length > 1 ? yeni.length + ' yeni mesaj' : 'Yeni mesaj'}</h2>${yeni.map(x => `<div class="card msgs" style="margin:0 0 10px"><div class="msg yeni"><div class="mh"><b>${esc(x.k || 'Öğretmenin')}</b><small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div></div></div>`).join('')}
+  openModal(`<h2>✉ ${yeni.length > 1 ? yeni.length + ' yeni mesaj' : 'Yeni mesaj'}</h2>${yeni.map(x => `<div class="card msgs" style="margin:0 0 10px"><div class="msg yeni"><div class="mh"><b>${esc(x.k || 'Öğretmenin')}</b><small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div>${x.b === 1 ? `<button class="btn ghost sm" data-act="msgReply" data-id="${esc(x.id)}" style="margin-top:6px">↩ Cevap yaz</button>` : ''}</div></div>`).join('')}
     <div class="actions"><button class="btn ghost" data-act="close">Sonra</button><button class="btn grad" data-act="msgSeen">Okudum ✓</button></div>`);
   render();
 }
@@ -279,8 +303,9 @@ var Ogr; Ogr = {
     const c = await this.req('c/' + this.no).catch(e => e);
     if (c instanceof Error && !(c.status === 401 || c.status === 403)) throw c;
     if (c instanceof Error || !c || c.uid !== this.sess.uid) { this.logout('Öğretmenin şifreni sıfırlamış ya da girişi kapatmış. “İlk kez giriyorum” ile yeniden kayıt ol.', 'ilk'); return; }
-    const [i, t, o] = await Promise.all([this.req('i/' + this.no).catch(e => e), this.req('t/' + this.no), this.req('o/' + this.no).catch(() => null)]);
+    const [i, t, o, y] = await Promise.all([this.req('i/' + this.no).catch(e => e), this.req('t/' + this.no), this.req('o/' + this.no).catch(() => null), this.req('y/' + this.no).catch(() => null)]);
     if (i && !(i instanceof Error)) { this.info = i; this.setMe(); }
+    if (y && typeof y === 'object') this.y = y;
     let inc = false;
     Object.entries(t || {}).forEach(([wk, x]) => { inc = this.inT(wk, x) || inc; });
     Object.entries(o || {}).forEach(([wk, x]) => { inc = this.inO(wk, x) || inc; });
