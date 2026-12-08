@@ -14,7 +14,7 @@ const TK_SINAV = {
   'LGS': { nd: 3, cols: ['Türkçe', 'Matematik', 'Fen', 'İnkılap', 'Din', 'İngilizce'] },
   'Okul sınavları': { nd: 4, cols: ['Türkçe', 'Matematik', 'Fen', 'Sosyal', 'Diğer'] },
 };
-const TK_OZ = [['plan', 'Plana uydum'], ['odak', 'Odaklandım (telefon uzaktaydı)'], ['anla', 'Konuları anlayarak çalıştım'], ['yanlis', 'Yanlışlarımı inceledim'], ['uyku', 'Uyku ve dinlenme düzenim'], ['moti', 'Motivasyonum']];
+const TK_OZ = [['odak', 'Odaklandım (telefon uzaktaydı)'], ['anla', 'Konuları anlayarak çalıştım'], ['yanlis', 'Yanlışlarımı inceledim'], ['uyku', 'Uyku ve dinlenme düzenim'], ['moti', 'Motivasyonum']];
 const TK_GENEL = ['Çok iyi', 'İyi', 'Orta', 'Geliştirilmeli'];
 const TK_NEDEN = { B: 'Bilgi eksiği', 'İ': 'İşlem hatası', D: 'Dikkat', S: 'Süre' };
 const TK_ST = { ok: '✓', half: '½', no: '✗' };
