@@ -126,7 +126,7 @@ var Ogr; Ogr = {
     $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
     window.tkSaved = () => this.schedule();
     window.addEventListener('online', () => { if (this.no) { this.flush(); this.listen(); } });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.no) { this.pull().catch(() => { }); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.no) { this.pull().catch(() => { }); this.ping(); } });
     this.off = +localStorage.getItem('rct_off') || 0;
     window.rcBack = () => { if (!$('#modal').hidden) { closeModal(); return true; } if ($('#cam')) { this.stopCam(); this.setupPage(); return true; } return false; };
     if (!this.cfg) { this.setupPage(); return; }
@@ -293,12 +293,14 @@ var Ogr; Ogr = {
     this.no = this.sess.no; ui.tk.sid = 'me'; ui.tk.cid = 'c'; if (!ui.tk.wk) ui.tk.wk = tkMonday(new Date());
     try { const c = JSON.parse(localStorage.getItem(this.cacheKey()) || 'null'); if (c) { db.weeks = c.weeks || {}; this.info = c.info; this.known = c.known || {}; } } catch (e) { }
     this.setMe(); $('#oMenu').hidden = false; render();
-    try { await this.auth(); await this.pull(); this.listen(); ogrNative(); ogrMsgAlert(); ogrUpdateAsk(); }
+    try { await this.auth(); await this.pull(); this.listen(); ogrNative(); ogrMsgAlert(); ogrUpdateAsk(); this.ping(); }
     catch (e) {
       if (/INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED/.test(e.message)) { this.logout('Oturumun sona erdi; yeniden giriş yap.'); return; }
       this.setSync('çevrimdışı'); setTimeout(() => this.no && this.start(), 20000);
     }
   },
+  /* öğretmen “son giriş”i görsün: g/{no} = sunucu saati (en çok 5 dk'da bir) */
+  ping() { if (!this.no || now() - (this.pinged || 0) < 300000) return; this.pinged = now(); this.req('g/' + this.no, 'PUT', { '.sv': 'timestamp' }).catch(() => { this.pinged = 0; }); },
   async pull() {
     const c = await this.req('c/' + this.no).catch(e => e);
     if (c instanceof Error && !(c.status === 401 || c.status === 403)) throw c;
