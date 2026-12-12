@@ -165,7 +165,7 @@ PAGES.takip = arg => {
   const ss = studentsOf(t.cid); if (t.sid && !ss.find(s => s.id === t.sid)) t.sid = '';
   const s = t.sid ? get('students', t.sid) : null;
   const thisWk = tkMonday(new Date());
-  let h = `<div class="head"><div><h1>Öğrenci Takip</h1><p class="sub">Soru takibi, kitap okuma ve değerlendirme</p></div>
+  let h = `<div class="head"><div><h1>Öğrenci Takip</h1><p class="sub">Günlük çalışma, kitap okuma ve değerlendirme</p></div>
     ${s ? `<button class="btn ghost" data-act="tkBack">← Sınıf listesine dön</button>${typeof msgBtn === 'function' ? `<button class="btn ant" data-act="msgStu" data-id="${s.id}">✉ Mesaj gönder${window.Bulut && Bulut.on() && Bulut.yUnread(s.no) ? ` <b style="background:#d2463c;border-radius:99px;padding:0 7px">${Bulut.yUnread(s.no)}</b>` : ''}</button>` : ''}<button class="btn grad" data-act="tkPrint">⎙ Haftalık form (PDF)</button>` : `<button class="btn ghost" data-act="tkPrintBlank">⎙ Boş formlar (isimli)</button><button class="btn ant" data-act="tkPrintClass">⎙ Sınıf haftalık özet</button>`}</div>
     <div class="card tk-bar"><select id="tkC">${cs.map(c => `<option value="${c.id}"${c.id === t.cid ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <select id="tkS"><option value="">— Sınıfın genel görünümü —</option>${ss.map(x => `<option value="${x.id}"${x.id === t.sid ? ' selected' : ''}>${esc(x.no)} · ${esc(x.name)}</option>`).join('')}</select>
@@ -194,7 +194,7 @@ function tkStudentBody(s) {
     <div class="tk-kpi">${tkKpi('Çözülen soru', `<span data-c="QQ">${c.QQ}</span>${w.hSoru ? ' / ' + esc(w.hSoru) : ''}`, RENKLER[1])}${tkKpi('Net', `<span data-c="NN">${c.NN}</span>`, RENKLER[5])}
       ${tkKpi('Soru süresi', `<span data-c="TT">${c.TT}</span> dk`, RENKLER[0])}${tkKpi('Okunan sayfa', `<span data-c="KSS">${c.KSS}</span>`, RENKLER[2])}</div></div>`;
   if (!['soru', 'kitap', 'deg', 'gecmis'].includes(t.tab)) t.tab = 'soru';
-  const tabs = [['soru', '1 · Soru Takibi'], ['kitap', '2 · Kitap Okuma'], ['deg', '3 · Değerlendirme'], ['gecmis', 'Geçmiş Haftalar']];
+  const tabs = [['soru', '1 · Günlük Çalışma'], ['kitap', '2 · Kitap Okuma'], ['deg', '3 · Değerlendirme'], ['gecmis', 'Geçmiş Haftalar']];
   h += `<div class="tools"><div class="tabs">${tabs.map(([k, l]) => `<button class="${t.tab === k ? 'on' : ''}" data-act="tkTab" data-id="${k}">${l}</button>`).join('')}</div>`;
   h += `</div><datalist id="tkDers">${TK_DERS.map(d => `<option value="${d}">`).join('')}</datalist>`;
   h += ({ soru: tkSoruTab, kitap: tkKitapTab, deg: tkDegTab, gecmis: tkGecmisTab }[t.tab] || tkSoruTab)(w, c, s);
@@ -239,7 +239,7 @@ function tkPlanTab(w, c) {
   return h + tkKitapCard(w, c);
 }
 function tkSoruTab(w, c) {
-  let h = `<div class="card" style="padding:10px"><div class="row" style="padding:4px 6px 10px"><h2 style="margin:0">✏️ Soru çözüm çizelgesi</h2><span class="spacer"></span><span class="muted" style="font-size:13px">D: Doğru · Y: Yanlış · B: Boş · Net = D − Y ÷ ${tkNd(w)} (${esc(w.exam || "TYT")})</span></div>
+  let h = `<div class="card" style="padding:10px"><div class="row" style="padding:4px 6px 10px"><h2 style="margin:0">✏️ Günlük çalışma çizelgesi</h2><span class="spacer"></span><span class="muted" style="font-size:13px">D: Doğru · Y: Yanlış · B: Boş · Net = D − Y ÷ ${tkNd(w)} (${esc(w.exam || "TYT")})</span></div>
     <div class="tbl-wrap"><table class="tk"><thead><tr><th style="width:132px">Gün</th><th>Ders</th><th>Konu</th><th>Kaynak</th><th class="c">Soru</th><th class="c">D</th><th class="c">Y</th><th class="c">B</th><th class="c">Net</th><th class="c">Süre (dk)</th></tr></thead><tbody>`;
   for (let g = 0; g < 7; g++) {
     const n = tkMinRows(w, 'soru', g), rows = tkRows(w, 'soru', g);
@@ -424,10 +424,10 @@ function tkPrintWeek(s, w, blankish) {
   const box = on => `<span class="tp-o${on ? ' on' : ''}"></span>`;
   let h = '';
   // 2. sayfa
-  h += `<div class="pg tp">${head('GÜNLÜK SORU TAKİBİ', `Her çalışmadan sonra doldur · Net = Doğru − (Yanlış ÷ ${nd})`)}
+  h += `<div class="pg tp">${head('GÜNLÜK ÇALIŞMA', `Her çalışmadan sonra doldur · Net = Doğru − (Yanlış ÷ ${nd})`)}
     <div class="tp-info"><div><i>Ad Soyad:</i> ${esc(s.name)}</div><div><i>Sınıf / Okul:</i> ${esc(cl.name || '')} · No ${esc(s.no || '')}${st.school ? ' · ' + esc(st.school) : ''}</div>
       <div><i>Hedef Sınav:</i> ${v(w.exam)}</div><div><i>Hafta No:</i> ${v(w.no)} &nbsp; <i>Öğretmen:</i> ${v(st.teacher)}</div><div><i>Haftalık hedef soru:</i> ${v(w.hSoru) || '_____'}</div></div>
-    ${sec('Soru Çözüm Çizelgesi <small>D: Doğru · Y: Yanlış · B: Boş</small>')}
+    ${sec('Günlük Çalışma Çizelgesi <small>D: Doğru · Y: Yanlış · B: Boş</small>')}
     <table class="tp-t"><thead><tr><th style="width:21mm">Gün</th><th style="width:24mm">Ders</th><th>Konu</th><th style="width:26mm">Kaynak</th><th style="width:10mm">Soru</th><th style="width:9mm">D</th><th style="width:9mm">Y</th><th style="width:9mm">B</th><th style="width:11mm">Net</th><th style="width:11mm">Süre (dk)</th></tr></thead><tbody>`;
   for (let g = 0; g < 7; g++) {
     const rows = tkRows(w, 'soru', g); const n = Math.max(3, rows.length);
