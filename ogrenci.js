@@ -35,7 +35,7 @@ function render() {
 function go() { render(); window.scrollTo(0, 0); }
 /* öğretmenden gelen mesajlar (en yeni üstte) */
 function ogrMsgs() {
-  const m = Object.entries((Ogr.info || {}).m || {}).filter(([, x]) => x && x.t).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const m = Object.entries((Ogr.info || {}).m || {}).filter(([, x]) => x && x.t && !x.e).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => (b.at || 0) - (a.at || 0));
   if (!m.length) return '';
   let seen = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; } catch (e) { }
   const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -48,9 +48,10 @@ function ogrMsgs() {
 /* Bireysel mesaja (b: 1) cevap: y/{no}/{mesaj}/{cevap} — yalnız öğretmen görür */
 function ogrReplies(x) {
   if (!x || x.b !== 1) return '';
-  const rs = Object.values((Ogr.y || {})[x.id] || {}).filter(r => r && r.t).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const rs = Object.entries((Ogr.y || {})[x.id] || {}).filter(([, r]) => r && r.t).map(([rid, r]) => Object.assign({ rid }, r)).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const tep = {}; Object.values((Ogr.info || {}).m || {}).forEach(t => { if (t && t.e && t.r) tep[t.r] = t.e; }); // öğretmenin cevaba emoji karşılığı
   const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  return `${rs.map(r => `<div class="cvp"><small>Senin cevabın · ${tarih(r.at)}</small><div>${esc(r.t)}</div></div>`).join('')}<button class="btn ghost sm" data-act="msgReply" data-id="${esc(x.id)}" style="margin-top:6px">↩ Cevap yaz</button>`;
+  return `${rs.map(r => `<div class="cvp"><small>Senin cevabın · ${tarih(r.at)}</small><div>${esc(r.t)}</div>${tep[r.rid] ? `<div class="tep" title="Öğretmeninin karşılığı"><span>${esc(tep[r.rid])}</span> <small>Öğretmenin</small></div>` : ''}</div>`).join('')}<button class="btn ghost sm" data-act="msgReply" data-id="${esc(x.id)}" style="margin-top:6px">↩ Cevap yaz</button>`;
 }
 ACT.msgReply = el => {
   const mid = el.dataset.id; const m = ((Ogr.info || {}).m || {})[mid] || {};
@@ -84,7 +85,7 @@ function ogrMsgAlert() {
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { }
   if (!$('#modal').hidden) { toast('✉ Öğretmeninden yeni mesaj var'); render(); return; }
   const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  openModal(`<h2>✉ ${yeni.length > 1 ? yeni.length + ' yeni mesaj' : 'Yeni mesaj'}</h2>${yeni.map(x => `<div class="card msgs" style="margin:0 0 10px"><div class="msg yeni"><div class="mh"><b>${esc(x.k || 'Öğretmenin')}</b><small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div>${x.b === 1 ? `<button class="btn ghost sm" data-act="msgReply" data-id="${esc(x.id)}" style="margin-top:6px">↩ Cevap yaz</button>` : ''}</div></div>`).join('')}
+  openModal(`<h2>✉ ${yeni.length > 1 ? yeni.length + ' yeni mesaj' : 'Yeni mesaj'}</h2>${yeni.map(x => `<div class="card msgs" style="margin:0 0 10px"><div class="msg yeni"><div class="mh"><b>${esc(x.k || 'Öğretmenin')}</b><small>${tarih(x.at)}</small></div><div class="mt">${x.e ? `<span style="font-size:30px;vertical-align:middle">${esc(x.e)}</span> Öğretmenin cevabına karşılık verdi${x.t.includes('“') ? '<br><small style="color:#6b7280">' + esc(x.t.slice(x.t.indexOf('“'))) + '</small>' : ''}` : esc(x.t)}</div>${x.b === 1 ? `<button class="btn ghost sm" data-act="msgReply" data-id="${esc(x.id)}" style="margin-top:6px">↩ Cevap yaz</button>` : ''}</div></div>`).join('')}
     <div class="actions"><button class="btn ghost" data-act="close">Sonra</button><button class="btn grad" data-act="msgSeen">Okudum ✓</button></div>`);
   render();
 }

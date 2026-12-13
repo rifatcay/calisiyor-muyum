@@ -403,3 +403,7 @@ table.tk td.day span.lk { color: var(--bad); font-weight: 600; }
 .yz-b.s { align-self: flex-end; background: #ece9ff; border-bottom-right-radius: 4px; }
 .yz-b.o { align-self: flex-start; background: #e6f6ef; border-bottom-left-radius: 4px; }
 .yz-b .lnk.x { padding: 0 4px; }
+.yz-e { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; white-space: normal; }
+.yz-e button { border: 1px solid #cfe9dd; background: #fff; border-radius: 999px; font-size: 17px; line-height: 1; padding: 4px 7px; cursor: pointer; opacity: .55; }
+.yz-e button:hover { opacity: 1; }
+.yz-e button.on { opacity: 1; background: #fff4c2; border-color: #f0c84a; transform: scale(1.15); }
