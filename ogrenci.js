@@ -271,7 +271,7 @@ var Ogr; Ogr = {
     try { j = await this.post(this.AUTH + 'accounts:signUp?key=' + encodeURIComponent(this.cfg.k), { email: this.email(no, v), password: p1, returnSecureToken: true }); }
     catch (e) {
       if (e.message !== 'EXISTS') throw e;
-      try { j = await this.signIn(no, v, p1); } catch (e2) { throw new Error('Bu numara için hesap zaten açılmış. Şifreni hatırlamıyorsan öğretmenine “şifremi sıfırla” de.'); }
+      try { j = await this.signIn(no, v, p1); } catch (e2) { throw new Error('Bu numarayla daha önce farklı bir şifreyle kaydolmaya çalışılmış. İlk denediğin şifreyi yaz ya da öğretmenine söyle: “Öğrenci girişi” penceresinde senin numarana “Kaydı sıfırla” desin, sonra yeniden dene.'); }
     }
     this.sess = { no, rt: j.refreshToken, uid: j.localId }; this.setTok(j);
     if (!(await this.claimed(no, j.localId))) {
