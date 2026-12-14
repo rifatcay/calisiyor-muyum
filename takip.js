@@ -367,7 +367,7 @@ function tkClassView(ss) {
     <div class="card" style="padding:8px"><div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>No</th><th>Ad Soyad</th><th class="c">Soru</th><th class="c">Net</th><th class="c">Çalışma (sa)</th><th class="c">Kitap (sayfa)</th>${tkOnline() ? '<th class="c">Son giriş</th><th class="c">📱</th>' : ''}</tr></thead><tbody>
     ${rows.map(({ s, w, c }) => `<tr style="cursor:pointer" data-act="tkPick" data-id="${s.id}"><td>${s.photo ? `<img class="mini" src="${s.photo}" alt="">` : ''}</td><td><b>${esc(s.no)}</b></td><td style="white-space:nowrap">${esc(s.name)}${typeof yBadge === 'function' ? yBadge(s) : ''}</td>
       ${w ? `<td class="c">${c.QQ}${w.hSoru ? '<span class="muted">/' + esc(w.hSoru) + '</span>' : ''}</td><td class="c">${c.NN}</td><td class="c"><b>${c.CALS}</b></td><td class="c">${c.KSS}</td>`
-      : `<td colspan="4" class="muted c">bu hafta kayıt yok — doldurmak için tıklayın</td>`}${tkOnline() ? `<td class="c" style="white-space:nowrap">${typeof sonGiris === 'function' ? sonGiris(s.no) : ''}</td><td class="c">${Bulut.claimed(s.no) ? '<span class="chip g" title="Telefondan kayıtlı">✓</span>' : '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`;
+      : `<td colspan="4" class="muted c">bu hafta kayıt yok — doldurmak için tıklayın</td>`}${tkOnline() ? `<td class="c" style="white-space:nowrap">${typeof sonGiris === 'function' ? sonGiris(s.no) : ''}</td><td class="c">${Bulut.claimed(s.no) ? `<span class="chip g" title="Telefondan kayıtlı">✓</span>${Bulut.bild ? (b => ` <span title="${esc(b.t)}" style="cursor:help">${b.i}</span>`)(Bulut.bild(s.no)) : ''}` : '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`;
   return h;
 }
 

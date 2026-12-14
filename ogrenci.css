@@ -38,3 +38,6 @@ body.ogr #main { max-width: 1100px; margin: 0 auto; padding: 14px 14px 80px; }
 .cvp .tep{display:inline-flex;align-items:center;gap:4px;margin-top:4px;background:#fff4c2;border:1px solid #f0c84a;border-radius:999px;padding:1px 9px 1px 5px}
 .cvp .tep span{font-size:19px}
 .msgs .cvp .tep small{display:inline;color:#92400e;font-weight:600;font-size:12px}
+
+.buyari{border:2px solid #f0a23b;background:#fff8ec}
+.buyari p{margin:6px 0 10px;font-size:14.5px;line-height:1.4}

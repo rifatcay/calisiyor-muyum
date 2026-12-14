@@ -34,14 +34,44 @@ function render() {
 }
 function go() { render(); window.scrollTo(0, 0); }
 /* öğretmenden gelen mesajlar (en yeni üstte) */
+/* Telefon bildirim durumu (Çalışıyorum 1.3+): {izin, pil, v} */
+function ogrCihaz() {
+  const o = { cihaz: window.RCApp ? 'app' : Ogr.ios ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android' : 'web' };
+  if (window.RCApp) {
+    try { o.av = RCApp.setCred ? (RCApp.version ? String(RCApp.version()) : '1.1') : '1.0'; } catch (e) { }
+    try { if (RCApp.durum) Object.assign(o, JSON.parse(RCApp.durum())); } catch (e) { }
+  }
+  return o;
+}
+/* bildirimler kapalıysa / pil tasarrufu engelliyorsa öğrenciye uyarı */
+function ogrBildUyari() {
+  if (!window.RCApp || !RCApp.durum) return '';
+  const d = ogrCihaz(); if (d.izin !== false && d.pil !== false) return '';
+  let ert = 0; try { ert = +localStorage.getItem('rct_bu_ertele') || 0; } catch (e) { }
+  if (d.izin !== false && Date.now() < ert) return ''; // pil uyarısı ertelenebilir; kapalı bildirim uyarısı her zaman çıkar
+  return `<div class="card buyari">${d.izin === false
+    ? `<b>🔕 Bildirimlerin kapalı</b><p>Öğretmeninin mesajları telefonuna bildirim olarak gelmiyor. Açmak için dokun, açılan ekranda <b>Bildirimlere izin ver</b>'i aç.</p><button class="btn grad sm" data-act="bAc">🔔 Bildirimleri aç</button>`
+    : `<b>🔋 Mesajlar geç gelebilir</b><p>Telefonun pil tasarrufu yüzünden öğretmeninin mesajları geç gelebilir. Dokun ve <b>İzin ver</b> de.</p><button class="btn grad sm" data-act="pAc">İzin ver</button> <button class="btn ghost sm" data-act="bSonra">Sonra</button>`}</div>`;
+}
+ACT.bAc = () => { try { RCApp.bildirimAyar(); } catch (e) { } };
+ACT.pAc = () => { try { RCApp.pilAyar(); } catch (e) { } };
+ACT.bSonra = () => { try { localStorage.setItem('rct_bu_ertele', String(Date.now() + 3 * 86400000)); } catch (e) { } render(); };
+/* öğretmene: hangi mesajları gördü (ekranda gösterilen en yeni mesajın zamanı) */
+function ogrGor() {
+  const m = Object.values((Ogr.info || {}).m || {}).filter(x => x && x.t);
+  if (!m.length || !Ogr.no) return;
+  const en = Math.max(...m.map(x => +x.at || 0));
+  if (en > (Ogr.gorGitti || 0)) { Ogr.gorGitti = en; Ogr.rapor({ gor: en }, true); }
+}
 function ogrMsgs() {
+  const uy = ogrBildUyari();
   const m = Object.entries((Ogr.info || {}).m || {}).filter(([, x]) => x && x.t && !x.e).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  if (!m.length) return '';
+  if (!m.length) return uy;
   let seen = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; } catch (e) { }
   const tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const card = x => `<div class="msg${(x.at || 0) > seen ? ' yeni' : ''}"><div class="mh"><b>✉ ${esc(x.k || 'Öğretmenin')}</b>${(x.at || 0) > seen ? '<span class="chip">YENİ</span>' : ''}<small>${tarih(x.at)}</small></div><div class="mt">${esc(x.t)}</div>${ogrReplies(x)}</div>`;
   const yeni = m.filter(x => (x.at || 0) > seen);
-  return `<div class="card msgs">${(yeni.length ? yeni : m.slice(0, 1)).map(card).join('')}
+  return uy + `<div class="card msgs">${(yeni.length ? yeni : m.slice(0, 1)).map(card).join('')}
     ${yeni.length ? `<button class="btn sm" data-act="msgSeen">Okudum ✓</button>` : ''}
     ${m.length > (yeni.length || 1) ? `<details><summary>Önceki mesajlar (${m.length - (yeni.length || 1)})</summary>${m.slice(yeni.length || 1).map(card).join('')}</details>` : ''}</div>`;
 }
@@ -75,6 +105,7 @@ ACT.msgSeen = () => { const t = now(); try { localStorage.setItem('rct_msg_seen_
 /* Yeni mesaj gelince ekranda uyarı (uygulama açıkken). Uygulama kapalıyken bildirimi telefondaki Çalışıyorum uygulaması gösterir (RCApp). */
 function ogrMsgAlert() {
   if (!Ogr.no) return;
+  ogrGor();
   const m = Object.entries((Ogr.info || {}).m || {}).filter(([, x]) => x && x.t).map(([id, x]) => Object.assign({ id }, x));
   let seen = 0, alerted = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; alerted = +localStorage.getItem('rct_msg_alert_' + Ogr.no) || 0; } catch (e) { }
   const yeni = m.filter(x => (x.at || 0) > Math.max(seen, alerted)).sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -94,12 +125,12 @@ function ogrMsgAlert() {
 function ogrUpdateAsk() {
   if (!window.RCApp || !Ogr.no) return;
   let ver = '1.0'; try { ver = RCApp.setCred ? (RCApp.version ? String(RCApp.version()) : '1.1') : '1.0'; } catch (e) { }
-  if (parseFloat(ver) >= 1.2) return; // 1.2: açılışta beyaz ekran kalma sorunu düzeltildi
+  if (parseFloat(ver) >= 1.3) return; // 1.2: beyaz ekran düzeltmesi; 1.3: bildirim durumu öğretmene gider, bildirimleri aç düğmesi
   let last = 0; try { last = +localStorage.getItem('rct_upd_ask') || 0; } catch (e) { }
   if (now() - last < 20 * 3600 * 1000 || !$('#modal').hidden) return;
   try { localStorage.setItem('rct_upd_ask', String(now())); } catch (e) { }
   openModal(`<h2>🔔 Çalışıyorum'u güncelle</h2>
-    <p>${ver === '1.0' ? 'Yeni sürümde öğretmeninin mesajları, uygulama kapalıyken de telefonuna <b>bildirim</b> olarak gelir.' : 'Yeni sürümde uygulamanın bazen <b>beyaz ekranda kalması</b> sorunu düzeltildi.'}</p>
+    <p>${ver === '1.0' ? 'Yeni sürümde öğretmeninin mesajları, uygulama kapalıyken de telefonuna <b>bildirim</b> olarak gelir.' : 'Yeni sürümde öğretmeninin mesajları <b>bildirim</b> olarak daha düzenli gelir' + (ver === '1.1' ? ' ve uygulamanın bazen <b>beyaz ekranda kalması</b> sorunu düzeltildi' : '') + '.'}</p>
     <p class="muted" style="font-size:14px">“Güncelle”ye dokun → inen dosyayı aç → <b>Güncelle / Yükle</b>. Girişin ve bilgilerin silinmez.</p>
     <div class="actions"><button class="btn ghost" data-act="close">Sonra</button><a class="btn grad" href="https://rifatcay.github.io/calisiyor-muyum/indir/calisiyorum.apk" style="text-decoration:none">⇩ Güncelle</a></div>`);
 }
@@ -129,8 +160,9 @@ var Ogr; Ogr = {
     $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
     window.tkSaved = () => this.schedule();
     window.addEventListener('online', () => { if (this.no) { this.flush(); this.listen(); } });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.no) { this.pull().catch(() => { }); this.ping(); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.no) { this.pull().catch(() => { }); this.ping(); this.rapor(); softRender(); } });
     this.off = +localStorage.getItem('rct_off') || 0;
+    window.rcResume = () => { if (this.no) { this.rapor(); softRender(); } }; // telefon uygulaması ayarlardan dönünce çağırır
     window.rcBack = () => { if (!$('#modal').hidden) { closeModal(); return true; } if ($('#cam')) { this.stopCam(); this.setupPage(); return true; } return false; };
     if (!this.cfg) { this.setupPage(); return; }
     if (this.sess && this.sess.rt) this.start(); else this.loginPage();
@@ -296,11 +328,20 @@ var Ogr; Ogr = {
     this.no = this.sess.no; ui.tk.sid = 'me'; ui.tk.cid = 'c'; if (!ui.tk.wk) ui.tk.wk = tkMonday(new Date());
     try { const c = JSON.parse(localStorage.getItem(this.cacheKey()) || 'null'); if (c) { db.weeks = c.weeks || {}; this.info = c.info; this.known = c.known || {}; } } catch (e) { }
     this.setMe(); $('#oMenu').hidden = false; render();
-    try { await this.auth(); await this.pull(); this.listen(); ogrNative(); ogrMsgAlert(); ogrUpdateAsk(); this.ping(); }
+    try { await this.auth(); await this.pull(); this.listen(); ogrNative(); this.rapor(null, true); ogrMsgAlert(); ogrUpdateAsk(); this.ping(); }
     catch (e) {
       if (/INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED/.test(e.message)) { this.logout('Oturumun sona erdi; yeniden giriş yap.'); return; }
       this.setSync('çevrimdışı'); setTimeout(() => this.no && this.start(), 20000);
     }
+  },
+  /* öğretmen bildirim durumunu görsün: n/{no} = {cihaz, av, izin, pil, gor, at} (telefon uygulaması da son/v/izin/pil yazar) */
+  rapor(extra, zorla) {
+    if (!this.no || !this.sess) return;
+    const d = ogrCihaz(), o = { cihaz: d.cihaz, av: d.av || null }, k = JSON.stringify([d.cihaz, d.av, d.izin, d.pil]);
+    if (d.izin != null) o.izin = d.izin; if (d.pil != null) o.pil = d.pil;
+    if (!zorla && k === this.raporK && now() - (this.raporT || 0) < 600000) return;
+    this.raporK = k; this.raporT = now();
+    this.req('n/' + this.no, 'PATCH', Object.assign(o, extra || {}, { at: { '.sv': 'timestamp' } })).catch(() => { this.raporT = 0; });
   },
   /* öğretmen “son giriş”i görsün: g/{no} = sunucu saati (en çok 5 dk'da bir) */
   ping() { if (!this.no || now() - (this.pinged || 0) < 300000) return; this.pinged = now(); this.req('g/' + this.no, 'PUT', { '.sv': 'timestamp' }).catch(() => { this.pinged = 0; }); },

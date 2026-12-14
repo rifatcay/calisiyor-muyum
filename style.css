@@ -407,3 +407,11 @@ table.tk td.day span.lk { color: var(--bad); font-weight: 600; }
 .yz-e button { border: 1px solid #cfe9dd; background: #fff; border-radius: 999px; font-size: 17px; line-height: 1; padding: 4px 7px; cursor: pointer; opacity: .55; }
 .yz-e button:hover { opacity: 1; }
 .yz-e button.on { opacity: 1; background: #fff4c2; border-color: #f0c84a; transform: scale(1.15); }
+
+.bdur { font-size: 13px; padding: 7px 10px; border-radius: 10px; margin: 0 0 8px; }
+.bdur.ok { background: #e6f6ef; color: #1d6b4a; }
+.bdur.no { background: #fff4e5; color: #8a4b08; }
+.md { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; white-space: nowrap; }
+.md.gor { background: #e6f6ef; color: #1d6b4a; }
+.md.bil { background: #e8f0ff; color: #2b4fa8; }
+.md.bek { background: #f1f0f5; color: #6b6878; }
