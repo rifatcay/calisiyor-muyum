@@ -92,12 +92,14 @@ function ogrMsgAlert() {
 /* Eski Çalışıyorum uygulaması (1.0, bildirim yok) → günde bir kez güncelleme önerisi; öğrenci tek dokunuşla indirip kurar.
    (Eski kabuk .apk bağlantısını tarayıcıda açar, indirilen dosya eskisinin üstüne kurulur, giriş ve bilgiler kalır.) */
 function ogrUpdateAsk() {
-  if (!window.RCApp || RCApp.setCred || !Ogr.no) return;
+  if (!window.RCApp || !Ogr.no) return;
+  let ver = '1.0'; try { ver = RCApp.setCred ? (RCApp.version ? String(RCApp.version()) : '1.1') : '1.0'; } catch (e) { }
+  if (parseFloat(ver) >= 1.2) return; // 1.2: açılışta beyaz ekran kalma sorunu düzeltildi
   let last = 0; try { last = +localStorage.getItem('rct_upd_ask') || 0; } catch (e) { }
   if (now() - last < 20 * 3600 * 1000 || !$('#modal').hidden) return;
   try { localStorage.setItem('rct_upd_ask', String(now())); } catch (e) { }
   openModal(`<h2>🔔 Çalışıyorum'u güncelle</h2>
-    <p>Yeni sürümde öğretmeninin mesajları, uygulama kapalıyken de telefonuna <b>bildirim</b> olarak gelir.</p>
+    <p>${ver === '1.0' ? 'Yeni sürümde öğretmeninin mesajları, uygulama kapalıyken de telefonuna <b>bildirim</b> olarak gelir.' : 'Yeni sürümde uygulamanın bazen <b>beyaz ekranda kalması</b> sorunu düzeltildi.'}</p>
     <p class="muted" style="font-size:14px">“Güncelle”ye dokun → inen dosyayı aç → <b>Güncelle / Yükle</b>. Girişin ve bilgilerin silinmez.</p>
     <div class="actions"><button class="btn ghost" data-act="close">Sonra</button><a class="btn grad" href="https://rifatcay.github.io/calisiyor-muyum/indir/calisiyorum.apk" style="text-decoration:none">⇩ Güncelle</a></div>`);
 }
