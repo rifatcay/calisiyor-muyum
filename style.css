@@ -412,6 +412,19 @@ table.tk td.day span.lk { color: var(--bad); font-weight: 600; }
 .bdur.ok { background: #e6f6ef; color: #1d6b4a; }
 .bdur.no { background: #fff4e5; color: #8a4b08; }
 .md { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; white-space: nowrap; }
-.md.gor { background: #e6f6ef; color: #1d6b4a; }
+.md.gor { background: #e3f4fd; color: #1a6e98; }
+.tik { color: #34b7f1; font-weight: 800; letter-spacing: -2.5px; margin-right: 5px; font-size: 1.05em; }
 .md.bil { background: #e8f0ff; color: #2b4fa8; }
 .md.bek { background: #f1f0f5; color: #6b6878; }
+
+table.tk td.day .tkkonr { display: flex; gap: 6px; margin: 6px 0 2px; }
+table.tk td.day button.tkkon { width: 34px; height: 30px; border-radius: 9px; font-size: 16px; line-height: 1; border: 1.5px dashed #c9c4da; background: #fff; color: #b9b4cc; cursor: pointer; padding: 0; font-family: inherit; filter: grayscale(1); opacity: .6; }
+table.tk td.day button.tkkon:hover { opacity: 1; filter: none; }
+table.tk td.day button.tkkon.ok.on { background: #e3f6ec; border: 1.5px solid #9fdcbc; filter: none; opacity: 1; }
+table.tk td.day button.tkkon.x { color: #e0453a; font-weight: 800; }
+table.tk td.day button.tkkon.x.on { background: #f1edfb; border: 1.5px solid #d9d0f2; filter: none; opacity: 1; }
+table.tk td.day span.tkkon { display: inline-block; margin: 6px 0 2px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.3; }
+table.tk td.day span.tkkon i { font-style: normal; font-size: 15px; }
+table.tk td.day span.tkkon.ok { background: #e3f6ec; color: #17734b; }
+table.tk td.day span.tkkon.x { background: #fdecea; color: #c0392b; }
+table.tk td.day span.tkkon.x i { color: #e0453a; font-weight: 800; }

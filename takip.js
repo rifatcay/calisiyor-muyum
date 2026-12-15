@@ -204,6 +204,13 @@ function tkStudentBody(s) {
    (Öğretmenin programında kilit yoktur.) */
 const TK_GERI = 2;
 function tkCutoff() { const d = new Date(now()); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - TK_GERI); return tkIso(d); }
+/* öğretmenin o güne işareti: ogr.kon[gün] = {v: 'ok' (👍) | 'x' (✕), t: zaman}; öğrenci yalnız görür */
+const TK_KON = { ok: { i: '👍', t: 'Aferin, kontrol ettim' }, x: { i: '✕', t: 'Eksik / yetersiz' } };
+function tkKonHTML(w, g) {
+  const k = ((w.ogr || {}).kon || {})[g], v = k && typeof k === 'object' ? k.v : k ? 'ok' : '';
+  if (TK_OGR) return v && TK_KON[v] ? `<span class="tkkon on ${v}" title="${esc(TK_KON[v].t)}">Öğretmenin: <i>${TK_KON[v].i}</i></span>` : '';
+  return `<span class="tkkonr">${Object.entries(TK_KON).map(([key, o]) => `<button class="tkkon ${key}${v === key ? ' on' : ''}" data-act="tkKon" data-g="${g}" data-v="${key}" title="${v === key ? 'İşareti kaldırmak için dokunun' : o.t + ' (öğrenci görür)'}">${o.i}</button>`).join('')}</span>`;
+}
 function tkDayLocked(wk, g) { return TK_OGR && tkIso(tkDay(wk, g)) < tkCutoff(); }
 function tkWeekLocked(wk) { return TK_OGR && tkIso(tkDay(wk, 6)) < tkCutoff(); }
 function tkLockDom() {
@@ -245,7 +252,7 @@ function tkSoruTab(w, c) {
     const n = tkMinRows(w, 'soru', g), rows = tkRows(w, 'soru', g);
     for (let i = 0; i < n; i++) {
       const r = rows[i] || {}; const p = `soru.${g}.${i}`;
-      h += `<tr class="${i === 0 ? 'dstart' : ''} ${g % 2 ? 'odd' : ''}">${i === 0 ? `<td rowspan="${n + 1}" class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}<button class="lnk" data-act="tkAdd" data-p="soru" data-g="${g}">＋ satır</button></td>` : ''}
+      h += `<tr class="${i === 0 ? 'dstart' : ''} ${g % 2 ? 'odd' : ''}">${i === 0 ? `<td rowspan="${n + 1}" class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkKonHTML(w, g)}${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}<button class="lnk" data-act="tkAdd" data-p="soru" data-g="${g}">＋ satır</button></td>` : ''}
         <td>${tkIn(p + '.ders', r.ders, '', 'list="tkDers"')}</td><td>${tkIn(p + '.konu', r.konu, 'wide')}</td><td>${tkIn(p + '.kay', r.kay)}</td>
         <td>${tkNum(p + '.q', r.q, 'placeholder="D+Y+B"')}</td><td>${tkNum(p + '.d', r.d)}</td><td>${tkNum(p + '.y', r.y)}</td><td>${tkNum(p + '.b', r.b)}</td><td class="c calc" data-c="sn${g}_${i}">${c[`sn${g}_${i}`] || ''}</td><td>${tkNum(p + '.t', r.t)}</td></tr>`;
     }
@@ -384,6 +391,7 @@ Object.assign(ACT, {
   tkAddList: el => { tkEdit(w => { w[el.dataset.p] = (w[el.dataset.p] || []).concat([{}]); }); render(); },
   tkDel: el => { tkEdit(w => { w[el.dataset.p] = (w[el.dataset.p] || []).filter((x, i) => i !== +el.dataset.i); }); render(); },
   tkOz: el => { tkEdit(w => { w.oz = w.oz || {}; const v = +el.dataset.v; w.oz[el.dataset.k] = w.oz[el.dataset.k] === v ? null : v; }); render(); },
+  tkKon: el => { const g = el.dataset.g, v = el.dataset.v; tkEdit(w => { w.ogr = w.ogr || {}; const k = Object.assign({}, w.ogr.kon || {}); const eski = k[g] && typeof k[g] === 'object' ? k[g].v : ''; if (eski === v) delete k[g]; else k[g] = { v, t: now() }; w.ogr.kon = k; }); render(); },
   tkGenel: el => { tkEdit(w => { w.ogr = w.ogr || {}; w.ogr.g = w.ogr.g === el.dataset.v ? '' : el.dataset.v; }); render(); },
   tkCopyPlan: () => {
     const p = tkPrev(ui.tk.sid, ui.tk.wk); if (!p) return;
