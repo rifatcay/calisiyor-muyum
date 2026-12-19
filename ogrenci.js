@@ -56,6 +56,13 @@ function ogrBildUyari() {
 ACT.bAc = () => { try { RCApp.bildirimAyar(); } catch (e) { } };
 ACT.pAc = () => { try { RCApp.pilAyar(); } catch (e) { } };
 ACT.bSonra = () => { try { localStorage.setItem('rct_bu_ertele', String(Date.now() + 3 * 86400000)); } catch (e) { } render(); };
+/* gönderilmeyi bekleyen bilgi 10 dakikadan uzun süredir gidemediyse öğrenciye açıkça söyle */
+function ogrGonderUyari() {
+  const n = Object.keys(Ogr.pend || {}).length;
+  if (!Ogr.no || !n || !(((Ogr.info || {}).kv || 0) >= 1) || (!Ogr.err && navigator.onLine !== false)) return '<div id="oGonder"></div>';
+  return `<div id="oGonder" class="card buyari"><b>⚠ Son yazdıkların öğretmenine henüz gitmedi</b><p>${navigator.onLine === false ? 'İnternet bağlantın yok. Bağlanınca kendiliğinden gönderilir.' : 'İnternetini kontrol edip aşağıdaki düğmeye dokun.' + (Ogr.err ? ` <span class="muted" style="font-size:12.5px">(${esc(Ogr.err)})</span>` : '')}</p><button class="btn grad sm" data-act="gonderSimdi">⟳ Şimdi gönder</button></div>`;
+}
+ACT.gonderSimdi = () => { Ogr.setSync('gönderiliyor…'); Ogr.pull().then(() => toast('Gönderildi ✓')).catch(e => { Ogr.err = e.message || 'bağlantı hatası'; Ogr.setSync('gönderilemedi, tekrar denenecek'); toast('Gönderilemedi: ' + Ogr.err); }); };
 /* öğretmene: hangi mesajları gördü (ekranda gösterilen en yeni mesajın zamanı) */
 function ogrGor() {
   const m = Object.values((Ogr.info || {}).m || {}).filter(x => x && x.t);
@@ -64,7 +71,7 @@ function ogrGor() {
   if (en > (Ogr.gorGitti || 0)) { Ogr.gorGitti = en; Ogr.rapor({ gor: en }, true); }
 }
 function ogrMsgs() {
-  const uy = ogrBildUyari();
+  const uy = ogrGonderUyari() + ogrBildUyari();
   const m = Object.entries((Ogr.info || {}).m || {}).filter(([, x]) => x && x.t && !x.e).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => (b.at || 0) - (a.at || 0));
   if (!m.length) return uy;
   let seen = 0; try { seen = +localStorage.getItem('rct_msg_seen_' + Ogr.no) || 0; } catch (e) { }
@@ -144,7 +151,7 @@ function softRender() { const a = document.activeElement; if (a && /INPUT|TEXTAR
 
 var Ogr; Ogr = {
   AUTH: 'https://identitytoolkit.googleapis.com/v1/', TOKEN: 'https://securetoken.googleapis.com/v1/token',
-  off: 0, cfg: null, sess: null, no: '', info: null, token: null, tokenExp: 0, known: {}, es: [], pushT: null, busy: false, again: false, st: '', tab: 'giris',
+  off: 0, cfg: null, sess: null, no: '', info: null, token: null, tokenExp: 0, known: {}, pend: {}, sent: 0, err: '', es: [], pushT: null, busy: false, again: false, st: '', tab: 'giris',
   boot() {
     try { const t = JSON.parse(localStorage.getItem('rct_test') || 'null'); if (t) { this.AUTH = t.auth; this.TOKEN = t.token; } } catch (e) { }
     const h = new URLSearchParams(location.hash.slice(1));
@@ -158,7 +165,8 @@ var Ogr; Ogr = {
       if (a && !a.disabled) { e.preventDefault(); const fn = ACT[a.dataset.act]; if (fn) fn(a); }
     });
     $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
-    window.tkSaved = () => this.schedule();
+    // öğrenci bir şey değiştirdi: o hafta “gönderilecekler”e girer ve hemen telefona kaydedilir (saat karşılaştırmasına güvenilmez)
+    window.tkSaved = w => { if (w && w.wk) this.pend[w.wk] = 1; this.cache(); this.schedule(); };
     window.addEventListener('online', () => { if (this.no) { this.flush(); this.listen(); } });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && this.no) { this.pull().catch(() => { }); this.ping(); this.rapor(); softRender(); } });
     this.off = +localStorage.getItem('rct_off') || 0;
@@ -317,7 +325,7 @@ var Ogr; Ogr = {
   },
   /* ---------- veri ---------- */
   cacheKey() { return 'rct_db_' + (this.cfg && this.cfg.b === 'rt' ? 'rt_' : '') + this.no; },
-  cache() { try { localStorage.setItem(this.cacheKey(), JSON.stringify({ weeks: db.weeks, info: this.info, known: this.known })); } catch (e) { } },
+  cache() { try { localStorage.setItem(this.cacheKey(), JSON.stringify({ weeks: db.weeks, info: this.info, known: this.known, pend: this.pend, sent: this.sent, kurtar: this.kurtar || 0 })); } catch (e) { } },
   setMe() {
     const i = this.info || {};
     db.students = { me: { id: 'me', no: this.no, name: i.ad || ('No ' + this.no), cid: 'c' } };
@@ -326,7 +334,7 @@ var Ogr; Ogr = {
   },
   async start() {
     this.no = this.sess.no; ui.tk.sid = 'me'; ui.tk.cid = 'c'; if (!ui.tk.wk) ui.tk.wk = tkMonday(new Date());
-    try { const c = JSON.parse(localStorage.getItem(this.cacheKey()) || 'null'); if (c) { db.weeks = c.weeks || {}; this.info = c.info; this.known = c.known || {}; } } catch (e) { }
+    try { const c = JSON.parse(localStorage.getItem(this.cacheKey()) || 'null'); if (c) { db.weeks = c.weeks || {}; this.info = c.info; this.known = c.known || {}; this.pend = c.pend || {}; this.sent = +c.sent || 0; this.kurtar = +c.kurtar || 0; } } catch (e) { }
     this.setMe(); $('#oMenu').hidden = false; render();
     try { await this.auth(); await this.pull(); this.listen(); ogrNative(); this.rapor(null, true); ogrMsgAlert(); ogrUpdateAsk(); this.ping(); }
     catch (e) {
@@ -344,7 +352,7 @@ var Ogr; Ogr = {
     this.req('n/' + this.no, 'PATCH', Object.assign(o, extra || {}, { at: { '.sv': 'timestamp' } })).catch(() => { this.raporT = 0; });
   },
   /* öğretmen “son giriş”i görsün: g/{no} = sunucu saati (en çok 5 dk'da bir) */
-  ping() { if (!this.no || now() - (this.pinged || 0) < 300000) return; this.pinged = now(); this.req('g/' + this.no, 'PUT', { '.sv': 'timestamp' }).catch(() => { this.pinged = 0; }); },
+  ping() { if (!this.no || now() - (this.pinged || 0) < 300000) return; this.pinged = now(); this.req('g/' + this.no, 'PUT', { '.sv': 'timestamp' }).then(v => { if (+v > 1e12) { this.off = +v - Date.now(); try { localStorage.setItem('rct_off', this.off); } catch (e) { } } }).catch(() => { this.pinged = 0; }); },
   async pull() {
     const c = await this.req('c/' + this.no).catch(e => e);
     if (c instanceof Error && !(c.status === 401 || c.status === 403)) throw c;
@@ -406,13 +414,39 @@ var Ogr; Ogr = {
   async flush() {
     if (!this.no) return; if (this.busy) { this.again = true; return; }
     const up = {};
-    live('weeks').forEach(w => { const ua = w.ua || 0; if (ua > (this.known['t' + w.wk] || 0)) up[w.wk] = { u: ua, j: JSON.stringify(this.strip(w)), w: this.sess.uid, s: { '.sv': 'timestamp' } }; });
-    if (!Object.keys(up).length) { this.setSync('✓ kaydedildi'); return; }
+    // yeni gönderim yöntemi ve kurtarma, öğretmenin programı güncellenince (i/{no}/kv) başlar; öncesinde eski davranış (bilgi telefonda bekler, kaybolmaz)
+    const yeni = ((this.info || {}).kv || 0) >= 1;
+    if (yeni) this.kurtarHazirla();
+    const snap = {};
+    live('weeks').forEach(w => {
+      const ua = w.ua || 0, kn = this.known['t' + w.wk] || 0;
+      if (yeni ? !this.pend[w.wk] && !(ua > kn) : !(ua > kn)) return;
+      snap[w.wk] = JSON.stringify(this.strip(w));
+      // u her zaman bilinen son değerden büyük olsun (telefon saati geride kalsa da gönderim “eski” sayılmasın)
+      up[w.wk] = { u: yeni ? Math.max(ua, kn + 1) : ua, j: snap[w.wk], w: this.sess.uid, s: { '.sv': 'timestamp' } };
+      if (this.pend[w.wk] === 'gk') up[w.wk].gk = 1; // tek seferlik kurtarma: takılı kalmış eski bilgiler (öğretmen 2 gün kuralını yazılma zamanına göre uygular)
+    });
+    if (!Object.keys(up).length) { this.err = ''; this.setSync('✓ kaydedildi'); return; }
     this.busy = true;
-    try { const res = await this.req('t/' + this.no, 'PATCH', up); const sv = Object.values(res || {}).map(x => +x.s).filter(Boolean)[0]; if (sv) { this.off = sv - Date.now(); try { localStorage.setItem('rct_off', this.off); } catch (e) { } } Object.entries(up).forEach(([wk, x]) => { this.known['t' + wk] = Math.max(this.known['t' + wk] || 0, x.u); }); this.cache(); this.setSync('✓ kaydedildi'); }
+    try {
+      const res = await this.req('t/' + this.no, 'PATCH', up);
+      const sv = Object.values(res || {}).map(x => +x.s).filter(Boolean)[0]; if (sv) { this.off = sv - Date.now(); try { localStorage.setItem('rct_off', this.off); } catch (e) { } }
+      Object.entries(up).forEach(([wk, x]) => {
+        this.known['t' + wk] = Math.max(this.known['t' + wk] || 0, x.u);
+        const w = db.weeks['me|' + wk]; if (!w || JSON.stringify(this.strip(w)) === snap[wk]) delete this.pend[wk]; // gönderim sırasında değiştiyse listede kalsın
+      });
+      this.sent = Date.now(); this.err = ''; this.cache(); this.setSync('✓ öğretmenine gönderildi');
+    } catch (e) { this.err = (e && e.message) || 'bağlantı hatası'; this.cache(); throw e; }
     finally { this.busy = false; if (this.again) { this.again = false; this.schedule(); } }
   },
-  setSync(t) { this.st = t; $('#oSync').textContent = t; },
+  setSync(t) { this.st = t; $('#oSync').textContent = t; const u = $('#oGonder'); if (u) u.outerHTML = ogrGonderUyari(); },
+  /* Tek seferlik kurtarma (sayfa güncellenince): eski sürümde telefon saati yüzünden gönderilmeden kalmış olabilecek son 5 haftayı yeniden gönder */
+  kurtarHazirla() {
+    if (this.kurtar >= 1) return; this.kurtar = 1;
+    const sinir = tkMonday(new Date(now() - 35 * 86400000));
+    live('weeks').forEach(w => { if (w.wk >= sinir && Object.keys(w.ts || {}).length) this.pend[w.wk] = 'gk'; }); // bekleyen düzenleme olsa da gk ile (geç gelen eski günler reddedilmesin)
+    this.cache();
+  },
   /* ---------- menü ---------- */
   menu() {
     openModal(`<h2>${esc((this.info || {}).ad || '')}</h2><p class="muted" style="margin-top:0">${esc((this.info || {}).sinif || '')} · No ${esc(this.no)}${(this.info || {}).ogretmen ? ' · Öğretmen: ' + esc(this.info.ogretmen) : ''}</p>
@@ -438,7 +472,7 @@ var Ogr; Ogr = {
     this.es.forEach(e => { try { e.close(); } catch (x) { } }); this.es = [];
     if (window.RCApp && RCApp.clearCred) try { RCApp.clearCred(); } catch (e) { }
     const no = this.no, ck = this.cacheKey(); this.no = ''; try { if (no) localStorage.removeItem(ck); } catch (e) { } this.token = null; this.sess = no ? { no } : null; if (this.sess) this.sess.rt = ''; this.saveSess();
-    db.weeks = {}; this.info = null; this.known = {}; this.loginPage(msg);
+    db.weeks = {}; this.info = null; this.known = {}; this.pend = {}; this.sent = 0; this.kurtar = 0; this.loginPage(msg);
   },
 };
 ACT.oTab = el => { Ogr.tab = el.dataset.id; Ogr.loginPage(); };
