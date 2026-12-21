@@ -367,6 +367,8 @@ var Ogr; Ogr = {
   },
   inT(wk, x) {
     if (!x || typeof x.j !== 'string') return false;
+    // güncellenmemiş bir öğretmen cihazının yazdığı: yok say (eski sürümler zamanında yazılmış günleri silebiliyordu); kendi kopyamızı yeniden gönder
+    if (x.w && this.sess && x.w !== this.sess.uid && !(+x.x >= 2)) { if (db.weeks['me|' + wk]) { this.pend[wk] = this.pend[wk] || 1; this.cache(); setTimeout(() => this.schedule(), 0); } return false; }
     const u = +x.u || 0; this.known['t' + wk] = Math.max(this.known['t' + wk] || 0, u);
     const id = 'me|' + wk, loc = db.weeks[id];
     let p; try { p = JSON.parse(x.j); } catch (e) { return false; }
@@ -423,7 +425,7 @@ var Ogr; Ogr = {
       if (yeni ? !this.pend[w.wk] && !(ua > kn) : !(ua > kn)) return;
       snap[w.wk] = JSON.stringify(this.strip(w));
       // u her zaman bilinen son değerden büyük olsun (telefon saati geride kalsa da gönderim “eski” sayılmasın)
-      up[w.wk] = { u: yeni ? Math.max(ua, kn + 1) : ua, j: snap[w.wk], w: this.sess.uid, s: { '.sv': 'timestamp' } };
+      up[w.wk] = { u: yeni ? Math.max(ua, kn + 1) : ua, j: snap[w.wk], w: this.sess.uid, s: { '.sv': 'timestamp' }, x: 2 };
       if (this.pend[w.wk] === 'gk') up[w.wk].gk = 1; // tek seferlik kurtarma: takılı kalmış eski bilgiler (öğretmen 2 gün kuralını yazılma zamanına göre uygular)
     });
     if (!Object.keys(up).length) { this.err = ''; this.setSync('✓ kaydedildi'); return; }

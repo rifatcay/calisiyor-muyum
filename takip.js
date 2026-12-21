@@ -206,6 +206,31 @@ function tkStudentBody(s) {
    (Öğretmenin programında kilit yoktur.) */
 const TK_GERI = 2;
 function tkCutoff() { const d = new Date(now()); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - TK_GERI); return tkIso(d); }
+/* Günlük yedeklerden kurtarma (bilgisayar programı): şimdi boş olup bir yedekte dolu olan bölümler (gün gün soru / kitap / plan, eksik konular, öz değerlendirme) */
+function tkDolu(v) { if (v == null) return false; if (Array.isArray(v)) return v.some(tkDolu); if (typeof v === 'object') return Object.values(v).some(tkDolu); return String(v).trim() !== ''; }
+function tkYedekKurtarBul(list) {
+  const bul = {}, ks = w => { const o = []; ['soru', 'kitap', 'plan'].forEach(a => Object.keys(w[a] || {}).forEach(g => o.push(a + '.' + g))); ['eks', 'oz'].forEach(a => { if (w[a] != null) o.push(a); }); return o; };
+  const ad = { soru: 'günlük çalışma', kitap: 'kitap', plan: 'plan', eks: 'eksik konular', oz: 'öz değerlendirme' };
+  list.slice().sort((a, b) => a.ad < b.ad ? -1 : 1).forEach(y => Object.entries(y.weeks || {}).forEach(([id, w]) => {
+    if (!w || w.deleted || !w.wk) return; const cur = db.weeks[id], s = get('students', w.sid); if (!s || s.deleted) return;
+    if (cur && cur.deleted) return;
+    ks(w).forEach(k => {
+      const v = tkGetK(w, k); if (!tkDolu(v) || (cur && tkDolu(tkGetK(cur, k)))) return;
+      const [a, g] = k.split('.'), gun = g != null ? TK_GUN[+g] + ' ' + tkDM(tkDay(w.wk, +g)) : '';
+      bul[id + '#' + k] = { id, k, v: JSON.parse(JSON.stringify(v)), wk: w.wk, sid: w.sid, ad: s.no + ' · ' + s.name, etiket: (gun ? gun + ' ' : 'hafta ' + tkDM(tkDay(w.wk, 0)) + ' ') + ad[a] };
+    });
+  }));
+  return Object.values(bul).sort((a, b) => (a.ad + a.wk + a.k) < (b.ad + b.wk + b.k) ? -1 : 1);
+}
+function tkYedekKurtarUygula(bul) {
+  const t = now(); let n = 0;
+  bul.forEach(b => {
+    const cur = db.weeks[b.id], w = cur && !cur.deleted ? JSON.parse(JSON.stringify(cur)) : { id: b.id, sid: b.sid, wk: b.wk, goals: [{}, {}, {}], plan: {}, soru: {}, hd: {}, den: [], eks: [], oz: {}, odak: [], ts: {}, tsb: 0, ogr: {} };
+    if (tkDolu(tkGetK(w, b.k))) return;
+    tkSetK(w, b.k, b.v); w.ts = Object.assign({}, w.ts || {}, { [b.k]: t }); w.ua = t; put('weeks', w); n++;
+  });
+  return n;
+}
 /* öğretmenin o güne işareti: ogr.kon[gün] = {v: 'ok' (👍) | 'x' (✕), t: zaman}; öğrenci yalnız görür */
 const TK_KON = { ok: { i: '👍', t: 'Aferin, kontrol ettim' }, x: { i: '✕', t: 'Eksik / yetersiz' } };
 function tkKonHTML(w, g) {
