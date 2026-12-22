@@ -36,7 +36,7 @@ function go() { render(); window.scrollTo(0, 0); }
 /* öğretmenden gelen mesajlar (en yeni üstte) */
 /* Sayfa sürümü (hazirla.sh yazar). Android uygulamayı arka planda açık tuttuğu için öğrenci günlerce eski sayfayı çalıştırabiliyordu:
    yeni sürüm yayınlanınca (surum.txt) sayfa kendini yeniler; öğrenci o an yazı yazıyorsa bekler. Yazılanlar zaten telefona kaydedilmiş olur. */
-const OGR_SURUM = '20261222163812';
+const OGR_SURUM = '20261222183731';
 let ogrSurumT = 0;
 function ogrSurumKontrol(zorla) {
   if (OGR_SURUM.startsWith('__') || (!zorla && Date.now() - ogrSurumT < 600000)) return;
@@ -384,7 +384,7 @@ var Ogr; Ogr = {
   inT(wk, x) {
     if (!x || typeof x.j !== 'string') return false;
     // güncellenmemiş bir öğretmen cihazının yazdığı: yok say (eski sürümler zamanında yazılmış günleri silebiliyordu); kendi kopyamızı yeniden gönder
-    if (x.w && this.sess && x.w !== this.sess.uid && !(+x.x >= 2)) { if (db.weeks['me|' + wk]) { this.pend[wk] = this.pend[wk] || 1; this.cache(); setTimeout(() => this.schedule(), 0); } return false; }
+    if (x.w && this.sess && x.w !== this.sess.uid && !(+x.x >= 3)) { /* 3: silmeyen öğretmen sürümü (1.33+) */ if (db.weeks['me|' + wk]) { this.pend[wk] = this.pend[wk] || 1; this.cache(); setTimeout(() => this.schedule(), 0); } return false; }
     const u = +x.u || 0; this.known['t' + wk] = Math.max(this.known['t' + wk] || 0, u);
     const id = 'me|' + wk, loc = db.weeks[id];
     let p; try { p = JSON.parse(x.j); } catch (e) { return false; }

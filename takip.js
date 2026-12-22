@@ -82,20 +82,26 @@ function tkMerge(loc, inc) {
 function tkDeadline(wk, g) { const d = tkDay(wk, g == null ? 6 : g); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + TK_GERI + 1); return d.getTime(); }
 // zamanOf (isteğe bağlı): tek seferlik kurtarmada (gk) her bölümün öğrencinin yazdığı zaman — takılı kalıp geç gelen bilgi, zamanında yazıldıysa kabul edilir
 function tkEnforce(loc, out, st, zamanOf) {
-  let rev = false; const t = Math.max(now(), st + 1); const wk = out.wk || loc.wk;
+  // ARTIK HİÇBİR ŞEY SİLMEZ (22 Aralık 2026): geri alma, geç ulaşan ya da cihazın görmediği, zamanında yazılmış günleri
+  // defalarca sildi. Süresi geçtikten sonra yazılmış görünen bölümler yalnız işaretlenir (out.gec[bölüm] = yazılma zamanı);
+  // öğretmen ekranında “⏰ geç yazıldı” çıkar, karar öğretmenindir. Öğrenci sayfasındaki 2 gün kilidi aynen durur.
+  const wk = out.wk || loc.wk; const gec = Object.assign({}, loc.gec || {}, out.gec || {});
   new Set([...tkKeys(loc), ...tkKeys(out)]).forEach(k => {
     const lv = tkGetK(loc, k), ov = tkGetK(out, k);
-    if (JSON.stringify(lv) === JSON.stringify(ov)) return;
-    if (k === 'kutu') {
-      const a = Object.assign({}, lv || {}), b = Object.assign({}, ov || {}); let ch = false;
-      for (let g = 0; g < 7; g++) if (String(a[g] ?? '') !== String(b[g] ?? '') && (zamanOf ? Math.min(+zamanOf(k) || st, st) : st) > tkDeadline(wk, g)) { if (a[g] == null) delete b[g]; else b[g] = a[g]; ch = true; }
-      if (ch) { out.kutu = b; out.ts[k] = t; rev = true; } return;
-    }
-    const m = k.match(/^(plan|soru|kitap)\.(\d)$/);
+    if (k === 'kutu' || JSON.stringify(lv) === JSON.stringify(ov)) return;
+    const m = k.match(/^(plan|soru|kitap)\.(\d)$/); if (!m) return;
     const ne = zamanOf ? Math.min(+zamanOf(k) || st, st) : st;
-    if (ne > tkDeadline(wk, m ? +m[2] : null)) { tkSetK(out, k, lv === undefined ? undefined : JSON.parse(JSON.stringify(lv))); out.ts[k] = t; rev = true; }
+    if (ne > tkDeadline(wk, +m[2]) && tkGecDolu(ov)) gec[k] = ne; else delete gec[k];
   });
-  return rev;
+  if (Object.keys(gec).length) out.gec = gec; else delete out.gec;
+  return false;
+}
+function tkGecDolu(v) { if (v == null) return false; if (Array.isArray(v)) return v.some(tkGecDolu); if (typeof v === 'object') return Object.values(v).some(tkGecDolu); return String(v).trim() !== ''; }
+/* öğretmen ekranı: süresi geçtikten sonra yazılmış görünen gün */
+function tkGecHTML(w, p, g) {
+  if (TK_OGR) return ''; const k = p + '.' + g, t = (w.gec || {})[k];
+  if (!t || !tkGecDolu(tkGetK(w, k))) return '';
+  return `<span class="lk" style="color:#b45309" title="Öğrenci bu günü süresi geçtikten sonra yazmış görünüyor (${esc(new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}). Program silmez; isterseniz satırları siz silebilirsiniz.">⏰ geç yazıldı</span>`;
 }
 const TK_OGR = !!window.TK_OGR; // öğrencinin telefonundaki sayfa
 function tkSet(o, path, v) {
@@ -264,7 +270,7 @@ function tkPlanTab(w, c) {
     const n = tkMinRows(w, 'plan', g), rows = tkRows(w, 'plan', g);
     for (let i = 0; i < n; i++) {
       const r = rows[i] || {}; const p = `plan.${g}.${i}`;
-      h += `<tr class="${i === 0 ? 'dstart' : ''} ${g % 2 ? 'odd' : ''}">${i === 0 ? `<td rowspan="${n}" class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span><span>Toplam: <b data-c="pr${g}">${c['pr' + g]}</b> / <span data-c="pp${g}">${c['pp' + g]}</span> dk</span>${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}<button class="lnk" data-act="tkAdd" data-p="plan" data-g="${g}">＋ satır</button></td>` : ''}
+      h += `<tr class="${i === 0 ? 'dstart' : ''} ${g % 2 ? 'odd' : ''}">${i === 0 ? `<td rowspan="${n}" class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span><span>Toplam: <b data-c="pr${g}">${c['pr' + g]}</b> / <span data-c="pp${g}">${c['pp' + g]}</span> dk</span>${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}${tkGecHTML(w, 'plan', g)}<button class="lnk" data-act="tkAdd" data-p="plan" data-g="${g}">＋ satır</button></td>` : ''}
         <td>${tkIn(p + '.ders', r.ders, '', 'list="tkDers"')}</td><td>${tkIn(p + '.konu', r.konu, 'wide')}</td><td>${tkIn(p + '.kay', r.kay)}</td><td>${tkNum(p + '.p', r.p)}</td><td>${tkNum(p + '.r', r.r)}</td><td>${tkNum(p + '.h', r.h)}</td>
         <td class="c st">${Object.entries(TK_ST).map(([k, l]) => `<button class="${r.st === k ? 'on ' + k : ''}" data-act="tkSt" data-g="${g}" data-i="${i}" data-v="${k}">${l}</button>`).join('')}</td></tr>`;
     }
@@ -279,7 +285,7 @@ function tkSoruTab(w, c) {
     const n = tkMinRows(w, 'soru', g), rows = tkRows(w, 'soru', g);
     for (let i = 0; i < n; i++) {
       const r = rows[i] || {}; const p = `soru.${g}.${i}`;
-      h += `<tr class="${i === 0 ? 'dstart' : ''} ${g % 2 ? 'odd' : ''}">${i === 0 ? `<td rowspan="${n + 1}" class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkKonHTML(w, g)}${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}<button class="lnk" data-act="tkAdd" data-p="soru" data-g="${g}">＋ satır</button></td>` : ''}
+      h += `<tr class="${i === 0 ? 'dstart' : ''} ${g % 2 ? 'odd' : ''}">${i === 0 ? `<td rowspan="${n + 1}" class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkKonHTML(w, g)}${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}${tkGecHTML(w, 'soru', g)}<button class="lnk" data-act="tkAdd" data-p="soru" data-g="${g}">＋ satır</button></td>` : ''}
         <td>${tkIn(p + '.ders', r.ders, '', 'list="tkDers"')}</td><td>${tkIn(p + '.konu', r.konu, 'wide')}</td><td>${tkIn(p + '.kay', r.kay)}</td>
         <td>${tkNum(p + '.q', r.q, 'placeholder="D+Y+B"')}</td><td>${tkNum(p + '.d', r.d)}</td><td>${tkNum(p + '.y', r.y)}</td><td>${tkNum(p + '.b', r.b)}</td><td class="c calc" data-c="sn${g}_${i}">${c[`sn${g}_${i}`] || ''}</td><td>${tkNum(p + '.t', r.t)}</td></tr>`;
     }
@@ -329,7 +335,7 @@ function tkKitapCard(w, c) {
     <div class="tbl-wrap"><table class="tk"><thead><tr><th style="width:132px">Gün</th><th>Okunan kitap</th><th class="c" style="width:110px">Okunan sayfa</th><th class="c" style="width:110px">Süre (dk)</th></tr></thead><tbody>`;
   for (let g = 0; g < 7; g++) {
     const k = (w.kitap || {})[g] || {}; const p = `kitap.${g}`;
-    h += `<tr class="dstart ${g % 2 ? 'odd' : ''}"><td class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}</td>
+    h += `<tr class="dstart ${g % 2 ? 'odd' : ''}"><td class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}${tkGecHTML(w, 'kitap', g)}</td>
       <td>${tkIn(p + '.ad', k.ad, 'wide', 'list="tkKitap"')}</td><td>${tkNum(p + '.s', k.s)}</td><td>${tkNum(p + '.dk', k.dk)}</td></tr>`;
   }
   const prev = new Set(); (live('weeks') || []).forEach(x => { if (x.sid === w.sid) Object.values(x.kitap || {}).forEach(k => k && k.ad && prev.add(k.ad.trim())); });
