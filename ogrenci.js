@@ -34,6 +34,22 @@ function render() {
 }
 function go() { render(); window.scrollTo(0, 0); }
 /* öğretmenden gelen mesajlar (en yeni üstte) */
+/* Sayfa sürümü (hazirla.sh yazar). Android uygulamayı arka planda açık tuttuğu için öğrenci günlerce eski sayfayı çalıştırabiliyordu:
+   yeni sürüm yayınlanınca (surum.txt) sayfa kendini yeniler; öğrenci o an yazı yazıyorsa bekler. Yazılanlar zaten telefona kaydedilmiş olur. */
+const OGR_SURUM = '20261222163812';
+let ogrSurumT = 0;
+function ogrSurumKontrol(zorla) {
+  if (OGR_SURUM.startsWith('__') || (!zorla && Date.now() - ogrSurumT < 600000)) return;
+  ogrSurumT = Date.now();
+  fetch('surum.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+    t = String(t || '').trim(); if (!/^\d{8,}$/.test(t) || t === OGR_SURUM) return;
+    try { if (sessionStorage.getItem('rct_yenilendi') === t) return; sessionStorage.setItem('rct_yenilendi', t); } catch (e) { }
+    const yenile = () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { setTimeout(yenile, 5000); return; } try { Ogr.cache && Ogr.no && Ogr.cache(); } catch (e) { } location.replace(location.pathname + '?v=' + t + location.hash); };
+    yenile();
+  }).catch(() => { });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ogrSurumKontrol(); });
+setTimeout(() => ogrSurumKontrol(true), 3000);
 /* Telefon bildirim durumu (Çalışıyorum 1.3+): {izin, pil, v} */
 function ogrCihaz() {
   const o = { cihaz: window.RCApp ? 'app' : Ogr.ios ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android' : 'web' };
