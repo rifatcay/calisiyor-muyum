@@ -239,10 +239,11 @@ function tkYedekKurtarUygula(bul) {
 }
 /* öğretmenin o güne işareti: ogr.kon[gün] = {v: 'ok' (👍) | 'x' (✕), t: zaman}; öğrenci yalnız görür */
 const TK_KON = { ok: { i: '👍', t: 'Aferin, kontrol ettim' }, x: { i: '✕', t: 'Eksik / yetersiz' } };
-function tkKonHTML(w, g) {
-  const k = ((w.ogr || {}).kon || {})[g], v = k && typeof k === 'object' ? k.v : k ? 'ok' : '';
+function tkKonHTML(w, g, p) {
+  const alan = p === 'kitap' ? 'kk' : 'kon', izin = p === 'kitap' ? ['ok'] : Object.keys(TK_KON); // Kitap Okuma'da yalnız 👍
+  const k = ((w.ogr || {})[alan] || {})[g], v = k && typeof k === 'object' ? k.v : k ? 'ok' : '';
   if (TK_OGR) return v && TK_KON[v] ? `<span class="tkkon on ${v}" title="${esc(TK_KON[v].t)}">Öğretmenin: <i>${TK_KON[v].i}</i></span>` : '';
-  return `<span class="tkkonr">${Object.entries(TK_KON).map(([key, o]) => `<button class="tkkon ${key}${v === key ? ' on' : ''}" data-act="tkKon" data-g="${g}" data-v="${key}" title="${v === key ? 'İşareti kaldırmak için dokunun' : o.t + ' (öğrenci görür)'}">${o.i}</button>`).join('')}</span>`;
+  return `<span class="tkkonr">${Object.entries(TK_KON).filter(([key]) => izin.includes(key)).map(([key, o]) => `<button class="tkkon ${key}${v === key ? ' on' : ''}" data-act="tkKon" data-g="${g}" data-v="${key}"${p === 'kitap' ? ' data-p="kitap"' : ''} title="${v === key ? 'İşareti kaldırmak için dokunun' : o.t + ' (öğrenci görür)'}">${o.i}</button>`).join('')}</span>`;
 }
 function tkDayLocked(wk, g) { return TK_OGR && tkIso(tkDay(wk, g)) < tkCutoff(); }
 function tkWeekLocked(wk) { return TK_OGR && tkIso(tkDay(wk, 6)) < tkCutoff(); }
@@ -335,7 +336,7 @@ function tkKitapCard(w, c) {
     <div class="tbl-wrap"><table class="tk"><thead><tr><th style="width:132px">Gün</th><th>Okunan kitap</th><th class="c" style="width:110px">Okunan sayfa</th><th class="c" style="width:110px">Süre (dk)</th></tr></thead><tbody>`;
   for (let g = 0; g < 7; g++) {
     const k = (w.kitap || {})[g] || {}; const p = `kitap.${g}`;
-    h += `<tr class="dstart ${g % 2 ? 'odd' : ''}"><td class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}${tkGecHTML(w, 'kitap', g)}</td>
+    h += `<tr class="dstart ${g % 2 ? 'odd' : ''}"><td class="day"><b>${TK_GUN[g]}</b><span>${tkDM(tkDay(w.wk, g))}</span>${tkKonHTML(w, g, 'kitap')}${tkDayLocked(w.wk, g) ? '<span class="lk">🔒 kapandı</span>' : ''}${tkGecHTML(w, 'kitap', g)}</td>
       <td>${tkIn(p + '.ad', k.ad, 'wide', 'list="tkKitap"')}</td><td>${tkNum(p + '.s', k.s)}</td><td>${tkNum(p + '.dk', k.dk)}</td></tr>`;
   }
   const prev = new Set(); (live('weeks') || []).forEach(x => { if (x.sid === w.sid) Object.values(x.kitap || {}).forEach(k => k && k.ad && prev.add(k.ad.trim())); });
@@ -425,7 +426,7 @@ Object.assign(ACT, {
   tkDel: el => { tkEdit(w => { w[el.dataset.p] = (w[el.dataset.p] || []).filter((x, i) => i !== +el.dataset.i); }); render(); },
   tkOz: el => { tkEdit(w => { w.oz = w.oz || {}; const v = +el.dataset.v; w.oz[el.dataset.k] = w.oz[el.dataset.k] === v ? null : v; }); render(); },
   tkReset: el => { const no = el.dataset.no; confirmBox(`<b>${esc(no)}</b> numaralı öğrencinin yarım kalmış kaydı sıfırlansın mı?<br><br>Öğrenci Çalışıyorum'da <b>“İlk kez giriyorum”</b> ile numarasını, sınıf kodunu ve yeni bir şifre girerek yeniden kaydolur. Bilgileri kaybolmaz.`, async () => { try { await Bulut.resetStudent(no); toast('Sıfırlandı: öğrenci şimdi yeniden kaydolabilir'); } catch (e) { toast(e.message); } render(); }, 'Sıfırla'); },
-  tkKon: el => { const g = el.dataset.g, v = el.dataset.v; tkEdit(w => { w.ogr = w.ogr || {}; const k = Object.assign({}, w.ogr.kon || {}); const eski = k[g] && typeof k[g] === 'object' ? k[g].v : ''; if (eski === v) delete k[g]; else k[g] = { v, t: now() }; w.ogr.kon = k; }); render(); },
+  tkKon: el => { const g = el.dataset.g, v = el.dataset.v, alan = el.dataset.p === 'kitap' ? 'kk' : 'kon'; tkEdit(w => { w.ogr = w.ogr || {}; const k = Object.assign({}, w.ogr[alan] || {}); const eski = k[g] && typeof k[g] === 'object' ? k[g].v : ''; if (eski === v) delete k[g]; else k[g] = { v, t: now() }; w.ogr[alan] = k; }); render(); },
   tkGenel: el => { tkEdit(w => { w.ogr = w.ogr || {}; w.ogr.g = w.ogr.g === el.dataset.v ? '' : el.dataset.v; }); render(); },
   tkCopyPlan: () => {
     const p = tkPrev(ui.tk.sid, ui.tk.wk); if (!p) return;

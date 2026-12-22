@@ -36,7 +36,7 @@ function go() { render(); window.scrollTo(0, 0); }
 /* öğretmenden gelen mesajlar (en yeni üstte) */
 /* Sayfa sürümü (hazirla.sh yazar). Android uygulamayı arka planda açık tuttuğu için öğrenci günlerce eski sayfayı çalıştırabiliyordu:
    yeni sürüm yayınlanınca (surum.txt) sayfa kendini yeniler; öğrenci o an yazı yazıyorsa bekler. Yazılanlar zaten telefona kaydedilmiş olur. */
-const OGR_SURUM = '20261222183731';
+const OGR_SURUM = '20261222191645';
 let ogrSurumT = 0;
 function ogrSurumKontrol(zorla) {
   if (OGR_SURUM.startsWith('__') || (!zorla && Date.now() - ogrSurumT < 600000)) return;
